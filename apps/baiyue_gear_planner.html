@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>山行誌｜台灣百岳地圖紀錄 ＆ 登山裝備輕量化打包工具</title>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pine: '#2B463C',
+            'pine-dark': '#1E332B',
+            forest: '#3A5F50',
+            cream: '#F6F4EE',
+            terracotta: '#D96B43',
+            'terracotta-dark': '#B85430',
+            mist: '#8A918E',
+            stonebg: '#EAE6DC',
+          },
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 基礎背景與淡雅等高線紋理 */
+    body {
+      background-color: #F6F4EE;
+      color: #2B463C;
+      background-image: url("data:image/svg+xml,%3Csvg width='420' height='420' viewBox='0 0 420 420' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 84 Q 105 24 210 84 T 420 84 M0 168 Q 126 108 231 168 T 420 168 M0 252 Q 84 202 189 252 T 420 252 M0 336 Q 147 286 273 336 T 420 336' fill='none' stroke='%232B463C' stroke-opacity='0.045' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-attachment: fixed;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EAE6DC;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #9DB1A6;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2B463C;
+    }
+
+    /* 拖曳狀態樣式 */
+    .dragging-card {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+    .drop-zone-active {
+      border-color: #D96B43 !important;
+      background-color: rgba(217, 107, 67, 0.06) !important;
+      box-shadow: 0 0 0 4px rgba(217, 107, 67, 0.16);
+    }
+
+    /* 完登勾選彈跳動畫 */
+    @keyframes popCheck {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popCheck 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    /* 地圖容器與標記互動 */
+    #taiwanMapContainer {
+      touch-action: none;
+      user-select: none;
+      background: radial-gradient(circle at 50% 45%, #EBF1EE 0%, #DFEAE5 100%);
+    }
+    .peak-marker {
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .peak-marker:hover .marker-inner {
+      transform: scale(1.35);
+    }
+    .marker-inner {
+      transition: transform 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .peak-dimmed {
+      opacity: 0.16 !important;
+    }
+    .peak-highlighted .marker-inner {
+      transform: scale(1.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-pine selection:text-white">
+
+  <!-- ==================== 頂部固定導覽列 ==================== -->
+  <header class="sticky top-0 z-40 bg-pine text-cream shadow-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+        <!-- Logo 與標題 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-forest flex items-center justify-center border border-white/15 shadow-inner text-lg">
+              ⛰️
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-bold tracking-wide leading-tight">
+                山行誌 <span class="text-xs font-normal text-emerald-200/80 hidden md:inline">Taiwan 100 Peaks Map &amp; Gear</span>
+              </h1>
+              <p class="text-[11px] text-emerald-100/75">台灣百岳地圖紀錄 ＆ 輕量化打包工具</p>
+            </div>
+          </div>
+
+          <!-- 手機版備份按鈕 -->
+          <div class="flex sm:hidden items-center gap-1.5">
+            <button onclick="exportData()" title="匯出 JSON 備份" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-cream transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+            <button onclick="document.getElementById('importFileInput').click()" title="匯入還原" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-cream transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 分頁切換 Tabs -->
+        <nav class="flex bg-black/25 p-1 rounded-xl w-full sm:w-auto">
+          <button id="tabBtnPeaks" onclick="switchTab('peaks')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cream text-pine shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            <span>百岳地圖與清單</span>
+          </button>
+          <button id="tabBtnGear" onclick="switchTab('gear')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100/80 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            <span>裝備庫與拖曳打包</span>
+          </button>
+        </nav>
+
+        <!-- 桌機版匯出/匯入按鈕 -->
+        <div class="hidden sm:flex items-center gap-2">
+          <button onclick="exportData()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-cream transition border border-white/10">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+            匯出 JSON 備份
+          </button>
+          <button onclick="document.getElementById('importFileInput').click()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-cream transition border border-white/10">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+            匯入還原
+          </button>
+          <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importData(event)" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容區 ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- 分頁一：台灣百岳地圖與完登紀錄                                         -->
+    <!-- ===================================================================== -->
+    <section id="sectionPeaks" class="space-y-6">
+
+      <!-- 1. 進度儀表板 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-pine/10 flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-forest">百岳完登總進度</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="statCompletedCount" class="text-4xl font-bold text-pine">0</span>
+                <span class="text-sm font-medium text-mist">/ 100 座</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <span id="statPercentBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta/15 text-terracotta">0%</span>
+              <p class="text-xs text-pine/65 mt-1.5">最高完登海拔：<strong id="statMaxElevation" class="text-pine font-semibold">尚未紀錄</strong></p>
+            </div>
+          </div>
+          <div class="mt-4">
+            <div class="w-full h-3 bg-stonebg rounded-full overflow-hidden">
+              <div id="statProgressBar" class="h-full bg-gradient-to-r from-pine via-forest to-terracotta rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="statEncouragement" class="text-xs text-mist mt-2">點選地圖山頭、下方路線一鍵勾選或清單核取方塊，開始點亮你的台灣百岳地圖！</p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-pine/10">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-forest">百岳分級完成度（A / B / C / C+）</p>
+            <span class="text-[11px] text-mist">依難度與行程天數區分</span>
+          </div>
+          <div id="gradeStatsContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- 2. 互動式台灣百岳地圖 + 3. 路線與稱號一鍵勾選專區 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- 左側：互動式台灣百岳地圖 -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-4 shadow-sm border border-pine/10 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-pine flex items-center gap-2">
+                <span>台灣百岳互動地圖</span>
+                <span id="mapActiveGroupBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta"></span>
+              </h2>
+              <p class="text-[11px] text-mist mt-0.5">滾輪縮放、拖曳平移，點擊山頭紀錄完登狀態與筆記</p>
+            </div>
+            <!-- 圖例 -->
+            <div class="flex items-center gap-3 text-[11px] bg-cream px-2.5 py-1.5 rounded-xl border border-pine/10">
+              <span class="flex items-center gap-1 font-medium text-pine">
+                <span class="text-sm leading-none">⛰️</span> 已完登
+              </span>
+              <span class="flex items-center gap-1 font-medium text-mist">
+                <svg class="w-3.5 h-3.5 text-mist opacity-80" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 4L3 19h18L12 4zm0 3.8L17.4 17H6.6L12 7.8z" opacity="0.35"/>
+                  <path d="M12 5L3.5 19h17L12 5z" fill="#9AA19E"/>
+                  <path d="M12 5l2.5 5-2.5 1.5L9.5 10 12 5z" fill="#D5D9D7"/>
+                </svg>
+                未解鎖
+              </span>
+            </div>
+          </div>
+
+          <!-- 區域快速聚焦按鈕列 -->
+          <div class="flex flex-wrap items-center gap-1.5 mb-3">
+            <button onclick="focusMapRegion('all')" class="px-2.5 py-1 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-[11px] font-semibold text-pine transition">全台灣</button>
+            <button onclick="focusMapRegion('north')" class="px-2.5 py-1 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-[11px] font-semibold text-pine transition">北部雪山</button>
+            <button onclick="focusMapRegion('central')" class="px-2.5 py-1 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-[11px] font-semibold text-pine transition">中部合歡奇萊</button>
+            <button onclick="focusMapRegion('yushan')" class="px-2.5 py-1 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-[11px] font-semibold text-pine transition">玉山群峰</button>
+            <button onclick="focusMapRegion('south')" class="px-2.5 py-1 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-[11px] font-semibold text-pine transition">南部大武南橫</button>
+            <button id="clearMapHighlightBtn" onclick="clearGroupFilter()" class="hidden ml-auto px-2.5 py-1 rounded-lg bg-terracotta/15 hover:bg-terracotta hover:text-white text-[11px] font-semibold text-terracotta transition">清除路線高亮 ✕</button>
+          </div>
+
+          <!-- SVG 地圖視窗 -->
+          <div id="taiwanMapContainer" class="relative w-full h-[460px] sm:h-[520px] rounded-xl overflow-hidden border border-pine/15 cursor-grab active:cursor-grabbing">
+            <svg id="taiwanMapSvg" viewBox="0 0 440 700" class="w-full h-full block">
+              <defs>
+                <!-- 島嶼柔和陰影 -->
+                <filter id="islandShadow" x="-10%" y="-10%" width="120%" height="120%">
+                  <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#2B463C" flood-opacity="0.16"/>
+                </filter>
+                <!-- 已完登微光暈 -->
+                <radialGradient id="completedGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#D96B43" stop-opacity="0.42"/>
+                  <stop offset="65%" stop-color="#3A5F50" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#3A5F50" stop-opacity="0"/>
+                </radialGradient>
+                <!-- 高亮光環 -->
+                <radialGradient id="highlightRing" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#D96B43" stop-opacity="0.55"/>
+                  <stop offset="100%" stop-color="#D96B43" stop-opacity="0"/>
+                </radialGradient>
+                <!-- 島嶼地形漸層 -->
+                <linearGradient id="landGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#F7F5EE"/>
+                  <stop offset="50%" stop-color="#EEF2EC"/>
+                  <stop offset="100%" stop-color="#E4ECE6"/>
+                </linearGradient>
+              </defs>
+
+              <!-- 可縮放平移群組 -->
+              <g id="mapViewport">
+                <!-- 淡雅經緯格線 -->
+                <g id="mapGridLayer" stroke="#2B463C" stroke-opacity="0.06" stroke-width="0.8" stroke-dasharray="3,4"></g>
+                <!-- 台灣本島輪廓與山脈等高線 -->
+                <g id="taiwanIslandLayer" filter="url(#islandShadow)"></g>
+                <!-- 100 座百岳標記層 -->
+                <g id="peaksMarkerLayer"></g>
+              </g>
+            </svg>
+
+            <!-- 右下角縮放控制按鈕 -->
+            <div class="absolute bottom-3 right-3 flex flex-col gap-1.5 bg-white/90 backdrop-blur-xs p-1.5 rounded-xl shadow-md border border-pine/15">
+              <button onclick="zoomMap(1.35)" title="放大" class="w-8 h-8 rounded-lg hover:bg-stonebg flex items-center justify-center text-pine font-bold text-base transition">+</button>
+              <button onclick="zoomMap(1 / 1.35)" title="縮小" class="w-8 h-8 rounded-lg hover:bg-stonebg flex items-center justify-center text-pine font-bold text-base transition">−</button>
+              <button onclick="focusMapRegion('all')" title="重設視野" class="w-8 h-8 rounded-lg hover:bg-stonebg flex items-center justify-center text-pine transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+            </div>
+
+            <!-- 左下角縮放倍率提示 -->
+            <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-white/85 backdrop-blur-xs text-[11px] font-medium text-pine/70 border border-pine/10 pointer-events-none">
+              縮放：<span id="mapZoomLabel">1.0x</span>
+            </div>
+
+            <!-- 懸浮資訊卡片 Tooltip -->
+            <div id="mapTooltip" class="hidden absolute z-20 pointer-events-none bg-pine/95 text-cream px-3 py-2.5 rounded-xl shadow-xl border border-white/15 max-w-[230px] text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span id="ttName" class="font-bold text-sm">玉山主峰</span>
+                <span id="ttStatus" class="text-[10px] px-1.5 py-0.5 rounded bg-white/15">未解鎖</span>
+              </div>
+              <p id="ttMeta" class="text-[11px] text-emerald-200/90 mt-0.5">3,952 m · 玉山山脈 · A級</p>
+              <p id="ttTags" class="text-[10px] text-cream/80 mt-1 leading-snug"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：路線與稱號「一鍵勾選」專區 -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-4 shadow-sm border border-pine/10 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-pine">路線與稱號一鍵勾選</h2>
+              <p class="text-[11px] text-mist mt-0.5">一次完登整條縱走路線或經典稱號，支援地圖連動高亮與復原</p>
+            </div>
+            <!-- 頁籤切換：經典稱號 / 百岳路線 -->
+            <div class="flex bg-stonebg p-1 rounded-xl">
+              <button id="groupTabTitles" onclick="switchGroupTab('titles')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-pine shadow-xs">經典稱號 (15)</button>
+              <button id="groupTabRoutes" onclick="switchGroupTab('routes')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-pine/65 hover:text-pine">百岳路線 (25)</button>
+            </div>
+          </div>
+
+          <!-- 群組卡片捲動區 -->
+          <div id="groupCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto max-h-[520px] pr-1">
+            <!-- 由 JS 動態渲染 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 完整 100 座台灣百岳清單與篩選 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-pine/10 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-pine">百岳完整清單</h2>
+          <div id="activeFilterBanner" class="hidden flex items-center gap-2 text-xs bg-terracotta/10 text-terracotta px-3 py-1 rounded-full font-semibold">
+            <span id="activeFilterText"></span>
+            <button onclick="clearGroupFilter()" class="hover:underline">✕ 清除</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <!-- 搜尋 -->
+          <div class="relative lg:col-span-2">
+            <svg class="w-4 h-4 text-mist absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+            <input id="peakSearchInput" type="text" placeholder="搜尋山名、稱號、路線（如：聖稜線）..." oninput="renderPeaks()" class="w-full pl-10 pr-3 py-2 rounded-xl bg-cream/70 border border-pine/15 text-sm focus:outline-none focus:border-pine focus:bg-white transition" />
+          </div>
+
+          <!-- 狀態 -->
+          <select id="peakStatusFilter" onchange="renderPeaks()" class="px-3 py-2 rounded-xl bg-cream/70 border border-pine/15 text-xs font-medium focus:outline-none focus:border-pine focus:bg-white">
+            <option value="all">狀態：全部</option>
+            <option value="completed">已完登 ⛰️</option>
+            <option value="uncompleted">未解鎖</option>
+          </select>
+
+          <!-- 分級 -->
+          <select id="peakGradeFilter" onchange="renderPeaks()" class="px-3 py-2 rounded-xl bg-cream/70 border border-pine/15 text-xs font-medium focus:outline-none focus:border-pine focus:bg-white">
+            <option value="all">分級：全部</option>
+            <option value="A">A 級（入門）</option>
+            <option value="B">B 級（中級）</option>
+            <option value="C">C 級（進階）</option>
+            <option value="C+">C+ 級（高難度）</option>
+          </select>
+
+          <!-- 山脈 -->
+          <select id="peakRangeFilter" onchange="renderPeaks()" class="px-3 py-2 rounded-xl bg-cream/70 border border-pine/15 text-xs font-medium focus:outline-none focus:border-pine focus:bg-white">
+            <option value="all">山脈：全部</option>
+            <option value="玉山山脈">玉山山脈</option>
+            <option value="雪山山脈">雪山山脈</option>
+            <option value="中央山脈北段">中央山脈北段</option>
+            <option value="中央山脈中段">中央山脈中段</option>
+            <option value="中央山脈南段">中央山脈南段</option>
+          </select>
+
+          <!-- 排序 -->
+          <select id="peakSortSelect" onchange="renderPeaks()" class="px-3 py-2 rounded-xl bg-cream/70 border border-pine/15 text-xs font-medium focus:outline-none focus:border-pine focus:bg-white">
+            <option value="elev-desc">排序：海拔高→低</option>
+            <option value="elev-asc">排序：海拔低→高</option>
+            <option value="id-asc">排序：編號 1→100</option>
+            <option value="name-asc">排序：名稱筆畫</option>
+            <option value="date-desc">排序：完登日期</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 text-xs text-mist">
+          <span>顯示 <strong id="peakVisibleCount" class="text-pine">100</strong> 座百岳</span>
+          <span>點擊任一卡片可編輯完登日期與攀登筆記</span>
+        </div>
+      </div>
+
+      <!-- 百岳清單網格 -->
+      <div id="peaksListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 分頁二：裝備庫與輕量化拖曳打包工具                                     -->
+    <!-- ===================================================================== -->
+    <section id="sectionGear" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左欄：我的裝備庫 -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-pine/10">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-base font-bold text-pine flex items-center gap-2">
+                  <span>我的裝備庫</span>
+                  <span id="inventoryCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-stonebg text-pine/75">0</span>
+                </h2>
+                <p class="text-xs text-mist mt-0.5">拖曳卡片至右側打包區，或點擊「+ 打包」</p>
+              </div>
+              <button onclick="toggleAddGearForm()" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pine hover:bg-pine-dark text-white text-xs font-medium transition shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                新增裝備
+              </button>
+            </div>
+
+            <!-- 收合式新增/編輯裝備表單 -->
+            <form id="gearForm" onsubmit="handleGearFormSubmit(event)" class="hidden mb-4 p-3.5 rounded-xl bg-cream border border-pine/15 space-y-3">
+              <div class="flex items-center justify-between">
+                <span id="gearFormTitle" class="text-xs font-bold text-pine">新增裝備項目</span>
+                <button type="button" onclick="closeGearForm()" class="text-xs text-mist hover:text-pine">取消</button>
+              </div>
+              <input type="hidden" id="gearEditId" value="" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-medium text-pine/75 mb-1">裝備品名 *</label>
+                  <input id="gearNameInput" type="text" required placeholder="例如：羽絨睡袋 900FP" class="w-full px-3 py-1.5 rounded-lg bg-white border border-pine/15 text-sm focus:outline-none focus:border-pine" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-pine/75 mb-1">五大分類 *</label>
+                  <select id="gearCatInput" required class="w-full px-3 py-1.5 rounded-lg bg-white border border-pine/15 text-sm focus:outline-none focus:border-pine">
+                    <option value="sleep">睡眠系統</option>
+                    <option value="cook">炊煮系統</option>
+                    <option value="essential">必要裝備</option>
+                    <option value="electronics">電子產品</option>
+                    <option value="food">食物</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-pine/75 mb-1">單件重量 (g) *</label>
+                  <input id="gearWeightInput" type="number" min="0" step="1" required placeholder="例如：520" class="w-full px-3 py-1.5 rounded-lg bg-white border border-pine/15 text-sm focus:outline-none focus:border-pine" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-medium text-pine/75 mb-1">品牌 / 備註（選填）</label>
+                  <input id="gearNoteInput" type="text" placeholder="例如：舒適溫標 0°C" class="w-full px-3 py-1.5 rounded-lg bg-white border border-pine/15 text-sm focus:outline-none focus:border-pine" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-2 pt-1">
+                <button type="submit" class="px-4 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold transition">儲存裝備</button>
+              </div>
+            </form>
+
+            <!-- 搜尋與五大分類篩選標籤 -->
+            <div class="space-y-2.5 mb-3">
+              <div class="relative">
+                <svg class="w-4 h-4 text-mist absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+                <input id="gearSearchInput" type="text" placeholder="搜尋裝備品名或備註..." oninput="renderInventory()" class="w-full pl-9 pr-3 py-1.5 rounded-xl bg-cream/70 border border-pine/15 text-xs focus:outline-none focus:border-pine focus:bg-white" />
+              </div>
+              <div id="gearCategoryPills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- 裝備清單列表 -->
+            <div id="inventoryList" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
+
+            <!-- 底部範例管理工具 -->
+            <div class="mt-4 pt-3 border-t border-pine/10 flex items-center justify-between text-[11px] text-mist">
+              <button onclick="confirmAction('載入範例裝備', '這將會把預設的 22 件輕量化範例裝備加入裝備庫（不會刪除你已自訂的裝備），確定繼續嗎？', resetSampleGear)" class="hover:text-pine underline underline-offset-2">載入範例裝備</button>
+              <button onclick="confirmAction('清空裝備庫', '確定要刪除裝備庫中的所有裝備嗎？此動作無法復原。', clearAllInventory)" class="hover:text-red-600 underline underline-offset-2">清空裝備庫</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右欄：打包清單與即時重量分析 -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-pine/10 space-y-4">
+            <!-- 行程方案與工具列 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-pine/10">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-mist">打包方案：</span>
+                <select id="tripSelect" onchange="switchTrip(this.value)" class="px-3 py-1.5 rounded-xl bg-cream border border-pine/15 text-sm font-semibold text-pine focus:outline-none focus:border-pine"></select>
+                <button onclick="openNewTripModal()" title="新增行程方案" class="p-1.5 rounded-lg bg-stonebg hover:bg-pine hover:text-white text-pine transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+                <button id="deleteTripBtn" onclick="confirmDeleteCurrentTrip()" title="刪除此方案" class="p-1.5 rounded-lg bg-stonebg hover:bg-red-600 hover:text-white text-pine/70 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="copyPackListText()" class="flex items-center gap-1 text-xs font-semibold text-pine bg-stonebg hover:bg-pine hover:text-white px-2.5 py-1.5 rounded-lg transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                  複製清單文字
+                </button>
+                <button onclick="confirmAction('清空打包清單', '確定要移除目前行程中的所有已打包裝備嗎？', clearCurrentPack)" class="text-xs font-medium text-mist hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition">
+                  清空清單
+                </button>
+              </div>
+            </div>
+
+            <!-- 三大重量指標 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl bg-pine text-cream">
+                <p class="text-[11px] text-emerald-200/85 font-medium">打包總重量 (Total)</p>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="totalWeightKg" class="text-2xl font-bold">0.00</span>
+                  <span class="text-xs text-emerald-200">kg</span>
+                </div>
+                <p id="totalWeightG" class="text-xs text-emerald-100/75 mt-0.5">0 g</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-cream border border-pine/10">
+                <p class="text-[11px] text-forest font-semibold">基礎重量 (Base Weight)</p>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="baseWeightKg" class="text-2xl font-bold text-pine">0.00</span>
+                  <span class="text-xs text-mist">kg</span>
+                </div>
+                <p id="baseWeightG" class="text-xs text-mist mt-0.5">0 g（不含食物）</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-cream border border-pine/10">
+                <p class="text-[11px] text-amber-700 font-semibold">食物總重 (Food)</p>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="foodWeightKg" class="text-2xl font-bold text-pine">0.00</span>
+                  <span class="text-xs text-mist">kg</span>
+                </div>
+                <p id="foodWeightG" class="text-xs text-mist mt-0.5">0 g（消耗品）</p>
+              </div>
+            </div>
+
+            <!-- 五大分類堆疊比例長條圖 -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-pine/85">五大分類重量佔比</span>
+                <span id="packedItemCount" class="text-mist">共 0 件裝備</span>
+              </div>
+              <div id="weightBarChart" class="w-full h-3.5 bg-stonebg rounded-full overflow-hidden flex"></div>
+              <div id="weightBarLegend" class="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-[11px]"></div>
+            </div>
+          </div>
+
+          <!-- 拖曳放置區 (Drop Zone) -->
+          <div id="packDropZone"
+               ondragover="handleDragOver(event)"
+               ondragleave="handleDragLeave(event)"
+               ondrop="handleDrop(event)"
+               class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-dashed border-pine/20 transition-all min-h-[340px]">
+
+            <div id="packEmptyState" class="py-14 text-center flex flex-col items-center justify-center">
+              <div class="w-14 h-14 rounded-2xl bg-cream flex items-center justify-center text-pine mb-3 border border-pine/10">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m0 0l-4-4m4 4l4-4M4 8V6a2 2 0 012-2h12a2 2 0 012 2v2"/></svg>
+              </div>
+              <p class="text-sm font-bold text-pine">將左側裝備拖曳至此處開始打包</p>
+              <p class="text-xs text-mist mt-1">支援重複拖曳增加數量，或於手機版直接點擊裝備卡片上的「+ 打包」</p>
+            </div>
+
+            <div id="packedGroupsContainer" class="space-y-4 hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 百岳完登紀錄編輯 Modal ==================== -->
+  <div id="peakModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-pine-dark/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-pine/10 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modalPeakId" class="text-xs font-bold px-2 py-0.5 rounded-md bg-stonebg text-pine/75">#01</span>
+            <span id="modalPeakGrade" class="text-xs font-bold px-2 py-0.5 rounded-md bg-pine/10 text-pine">A 級</span>
+          </div>
+          <h3 id="modalPeakName" class="text-xl font-bold text-pine mt-1">玉山主峰</h3>
+          <p id="modalPeakMeta" class="text-xs text-mist mt-0.5">3,952 m · 玉山山脈</p>
+          <div id="modalPeakBadges" class="flex flex-wrap gap-1 mt-2"></div>
+        </div>
+        <button onclick="closePeakModal()" class="p-1.5 rounded-lg hover:bg-stonebg text-mist">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <label class="flex items-center justify-between p-3 rounded-xl bg-cream border border-pine/15 cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input id="modalPeakCompleted" type="checkbox" class="w-4 h-4 accent-pine rounded" />
+            <span class="text-sm font-semibold text-pine">標記為已完登 ⛰️</span>
+          </div>
+          <span class="text-[11px] text-mist">解鎖地圖標記</span>
+        </label>
+
+        <div>
+          <label class="block text-xs font-semibold text-pine/75 mb-1">完登日期</label>
+          <input id="modalPeakDate" type="date" class="w-full px-3 py-2 rounded-xl bg-cream/60 border border-pine/15 text-sm focus:outline-none focus:border-pine focus:bg-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-pine/75 mb-1">攀登筆記（天數、重裝/單攻、隊友、心得）</label>
+          <textarea id="modalPeakNote" rows="3" placeholder="記錄這趟山行的天氣、路況、負重或難忘的風景..." class="w-full px-3 py-2 rounded-xl bg-cream/60 border border-pine/15 text-sm focus:outline-none focus:border-pine focus:bg-white resize-none"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closePeakModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-mist hover:bg-stonebg transition">取消</button>
+        <button onclick="savePeakModal()" class="px-5 py-2 rounded-xl bg-pine hover:bg-pine-dark text-white text-xs font-semibold transition shadow-sm">儲存紀錄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新增行程方案 Modal ==================== -->
+  <div id="newTripModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-pine-dark/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-pine/10 space-y-4">
+      <h3 class="text-base font-bold text-pine">新增打包行程方案</h3>
+      <div>
+        <label class="block text-xs font-medium text-pine/75 mb-1">行程名稱</label>
+        <input id="newTripNameInput" type="text" placeholder="例如：南湖大山四天三夜" class="w-full px-3 py-2 rounded-xl bg-cream border border-pine/15 text-sm focus:outline-none focus:border-pine focus:bg-white" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeNewTripModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-mist hover:bg-stonebg">取消</button>
+        <button onclick="createNewTrip()" class="px-4 py-2 rounded-xl bg-pine hover:bg-pine-dark text-white text-xs font-semibold">建立方案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 通用確認對話框 Modal ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-pine-dark/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-pine/10 space-y-4">
+      <h3 id="confirmModalTitle" class="text-base font-bold text-pine">確認動作</h3>
+      <p id="confirmModalMsg" class="text-xs text-pine/75 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-mist hover:bg-stonebg">取消</button>
+        <button id="confirmModalBtn" class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示訊息（支援 Undo 按鈕） -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 台灣百岳 100 座完整資料庫（含真實經緯度、稱號、路線）
+    // =========================================================================
+    const TAIWAN_100_PEAKS = [
+      { id: 1, name: "玉山主峰", elevation: 3952, grade: "A", range: "玉山山脈", lat: 23.4700, lng: 120.9573, titles: ["五嶽", "三高"], routes: ["玉山前五峰"] },
+      { id: 2, name: "雪山主峰", elevation: 3886, grade: "A", range: "雪山山脈", lat: 24.3834, lng: 121.2317, titles: ["五嶽", "三高"], routes: ["雪山主東", "聖稜線"] },
+      { id: 3, name: "玉山東峰", elevation: 3869, grade: "C+", range: "玉山山脈", lat: 23.4706, lng: 120.9656, titles: ["十峻"], routes: ["玉山前五峰"] },
+      { id: 4, name: "玉山北峰", elevation: 3858, grade: "B", range: "玉山山脈", lat: 23.4875, lng: 120.9597, titles: ["八秀"], routes: ["玉山前五峰"] },
+      { id: 5, name: "玉山南峰", elevation: 3844, grade: "C", range: "玉山山脈", lat: 23.4467, lng: 120.9589, titles: ["十峻"], routes: ["玉山後四峰"] },
+      { id: 6, name: "秀姑巒山", elevation: 3825, grade: "C", range: "中央山脈中段", lat: 23.4967, lng: 121.0575, titles: ["五嶽", "三高"], routes: ["南二段", "馬博橫斷"] },
+      { id: 7, name: "馬博拉斯山", elevation: 3785, grade: "C+", range: "中央山脈中段", lat: 23.5244, lng: 121.0669, titles: ["十峻"], routes: ["馬博橫斷"] },
+      { id: 8, name: "南湖大山", elevation: 3742, grade: "B", range: "中央山脈北段", lat: 24.3614, lng: 121.4394, titles: ["五嶽"], routes: ["北一段（南湖群峰）"] },
+      { id: 9, name: "東小南山", elevation: 3711, grade: "C", range: "玉山山脈", lat: 23.4394, lng: 120.9647, titles: ["九平"], routes: ["玉山後四峰"] },
+      { id: 10, name: "中央尖山", elevation: 3705, grade: "C+", range: "中央山脈北段", lat: 24.3106, lng: 121.4175, titles: ["三尖"], routes: ["北一段（南湖群峰）"] },
+      { id: 11, name: "雪山北峰", elevation: 3703, grade: "C", range: "雪山山脈", lat: 24.4150, lng: 121.2367, titles: ["十潤"], routes: ["聖稜線"] },
+      { id: 12, name: "關山", elevation: 3668, grade: "C", range: "中央山脈南段", lat: 23.2281, lng: 120.9114, titles: ["十峻"], routes: ["南一段"] },
+      { id: 13, name: "大水窟山", elevation: 3642, grade: "C", range: "中央山脈中段", lat: 23.4694, lng: 121.0369, titles: ["十潤"], routes: ["南二段"] },
+      { id: 14, name: "南湖大山東峰", elevation: 3632, grade: "B", range: "中央山脈北段", lat: 24.3647, lng: 121.4525, titles: ["七峭"], routes: ["北一段（南湖群峰）"] },
+      { id: 15, name: "東郡大山", elevation: 3619, grade: "C+", range: "中央山脈中段", lat: 23.6717, lng: 121.0875, titles: ["十崇"], routes: ["南三段"] },
+      { id: 16, name: "奇萊北峰", elevation: 3607, grade: "C", range: "中央山脈北段", lat: 24.1178, lng: 121.3350, titles: ["一奇", "十峻"], routes: ["奇萊主北", "奇萊東稜"] },
+      { id: 17, name: "向陽山", elevation: 3603, grade: "B", range: "中央山脈中段", lat: 23.2831, lng: 120.9789, titles: ["八秀"], routes: ["嘉明湖（三叉向陽）", "南二段"] },
+      { id: 18, name: "大劍山", elevation: 3594, grade: "C", range: "雪山山脈", lat: 24.3372, lng: 121.2014, titles: ["十峻"], routes: ["聖稜線"] },
+      { id: 19, name: "雲峰", elevation: 3564, grade: "C", range: "中央山脈中段", lat: 23.3683, lng: 120.9997, titles: ["七峭"], routes: ["南二段"] },
+      { id: 20, name: "奇萊主山", elevation: 3560, grade: "C", range: "中央山脈北段", lat: 24.0858, lng: 121.3231, titles: ["一奇", "九峨"], routes: ["奇萊主北"] },
+      { id: 21, name: "馬利加南山", elevation: 3546, grade: "C+", range: "中央山脈中段", lat: 23.5167, lng: 121.1167, titles: ["七峭"], routes: ["馬博橫斷"] },
+      { id: 22, name: "南湖北山", elevation: 3536, grade: "B", range: "中央山脈北段", lat: 24.3853, lng: 121.4408, titles: ["十崇"], routes: ["北一段（南湖群峰）"] },
+      { id: 23, name: "大雪山", elevation: 3530, grade: "C", range: "雪山山脈", lat: 24.3311, lng: 121.1136, titles: ["十崇"], routes: ["聖稜線"] },
+      { id: 24, name: "品田山", elevation: 3524, grade: "C", range: "雪山山脈", lat: 24.4289, lng: 121.2672, titles: ["四秀（武陵四秀）", "十峻"], routes: ["武陵四秀", "聖稜線"] },
+      { id: 25, name: "玉山西峰", elevation: 3518, grade: "A", range: "玉山山脈", lat: 23.4714, lng: 120.9350, titles: ["十翠"], routes: ["玉山前五峰"] },
+      { id: 26, name: "頭鷹山", elevation: 3510, grade: "C", range: "雪山山脈", lat: 24.3519, lng: 121.1328, titles: ["九峨"], routes: ["聖稜線"] },
+      { id: 27, name: "三叉山", elevation: 3496, grade: "B", range: "中央山脈中段", lat: 23.2975, lng: 121.0267, titles: ["十崇"], routes: ["嘉明湖（三叉向陽）", "南二段", "新康橫斷"] },
+      { id: 28, name: "大霸尖山", elevation: 3492, grade: "B", range: "雪山山脈", lat: 24.4561, lng: 121.2581, titles: ["三尖"], routes: ["大小霸群峰", "聖稜線"] },
+      { id: 29, name: "南湖大山南峰", elevation: 3475, grade: "C+", range: "中央山脈北段", lat: 24.3408, lng: 121.4306, titles: ["七峭"], routes: ["北一段（南湖群峰）"] },
+      { id: 30, name: "東巒大山", elevation: 3468, grade: "C+", range: "中央山脈中段", lat: 23.6947, lng: 121.0933, titles: ["八秀"], routes: ["南三段"] },
+      { id: 31, name: "無明山", elevation: 3451, grade: "C+", range: "中央山脈北段", lat: 24.2589, lng: 121.3758, titles: ["十峻"], routes: ["北二段"] },
+      { id: 32, name: "巴巴山", elevation: 3449, grade: "C+", range: "中央山脈北段", lat: 24.3347, lng: 121.4367, titles: ["八小巒"], routes: ["北一段（南湖群峰）"] },
+      { id: 33, name: "馬西山", elevation: 3443, grade: "C+", range: "中央山脈中段", lat: 23.4856, lng: 121.1489, titles: ["十崇"], routes: ["馬博橫斷"] },
+      { id: 34, name: "北合歡山", elevation: 3422, grade: "A", range: "中央山脈北段", lat: 24.1814, lng: 121.2817, titles: ["十崇"], routes: ["合歡群峰"] },
+      { id: 35, name: "合歡山東峰", elevation: 3421, grade: "A", range: "中央山脈北段", lat: 24.1353, lng: 121.2814, titles: ["九峨"], routes: ["合歡群峰"] },
+      { id: 36, name: "小霸尖山", elevation: 3418, grade: "C", range: "雪山山脈", lat: 24.4550, lng: 121.2511, titles: ["八銳"], routes: ["大小霸群峰"] },
+      { id: 37, name: "合歡主峰", elevation: 3417, grade: "A", range: "中央山脈北段", lat: 24.1425, lng: 121.2714, titles: ["十潤"], routes: ["合歡群峰"] },
+      { id: 38, name: "南玉山", elevation: 3383, grade: "C", range: "玉山山脈", lat: 23.4139, lng: 120.9353, titles: ["十翠"], routes: ["玉山後四峰"] },
+      { id: 39, name: "畢祿山", elevation: 3371, grade: "B", range: "中央山脈北段", lat: 24.2131, lng: 121.3472, titles: ["八銳"], routes: ["北二段", "中橫四辣"] },
+      { id: 40, name: "卓社大山", elevation: 3369, grade: "C+", range: "中央山脈中段", lat: 23.8336, lng: 121.1244, titles: ["九峨"], routes: ["干卓萬群峰"] },
+      { id: 41, name: "奇萊南峰", elevation: 3358, grade: "A", range: "中央山脈北段", lat: 24.0608, lng: 121.2800, titles: ["十崇"], routes: ["奇萊南華"] },
+      { id: 42, name: "南雙頭山", elevation: 3356, grade: "C", range: "中央山脈中段", lat: 23.3958, lng: 121.0156, titles: ["九平"], routes: ["南二段"] },
+      { id: 43, name: "能高山南峰", elevation: 3349, grade: "C", range: "中央山脈北段", lat: 23.9639, lng: 121.2797, titles: ["十峻"], routes: ["能高安東軍", "北三段"] },
+      { id: 44, name: "志佳陽大山", elevation: 3345, grade: "B", range: "雪山山脈", lat: 24.3611, lng: 121.2683, titles: ["八秀"], routes: ["百岳單攻精選"] },
+      { id: 45, name: "白姑大山", elevation: 3341, grade: "C", range: "雪山山脈", lat: 24.1942, lng: 121.1114, titles: ["十翠"], routes: ["中橫四辣"] },
+      { id: 46, name: "八通關山", elevation: 3335, grade: "C", range: "中央山脈中段", lat: 23.4981, lng: 120.9964, titles: ["八銳"], routes: ["南二段"] },
+      { id: 47, name: "新康山", elevation: 3331, grade: "C+", range: "中央山脈中段", lat: 23.3106, lng: 121.1197, titles: ["十峻"], routes: ["新康橫斷"] },
+      { id: 48, name: "丹大山", elevation: 3325, grade: "C+", range: "中央山脈中段", lat: 23.6214, lng: 121.1672, titles: ["九峨"], routes: ["南三段"] },
+      { id: 49, name: "桃山", elevation: 3325, grade: "B", range: "雪山山脈", lat: 24.4325, lng: 121.3044, titles: ["四秀（武陵四秀）", "八秀"], routes: ["武陵四秀"] },
+      { id: 50, name: "佳陽山", elevation: 3314, grade: "C", range: "雪山山脈", lat: 24.3078, lng: 121.1997, titles: ["八銳"], routes: ["百岳單攻精選"] },
+      { id: 51, name: "火石山", elevation: 3310, grade: "C", range: "雪山山脈", lat: 24.3772, lng: 121.1683, titles: ["八銳"], routes: ["聖稜線"] },
+      { id: 52, name: "池有山", elevation: 3303, grade: "B", range: "雪山山脈", lat: 24.4303, lng: 121.2858, titles: ["四秀（武陵四秀）"], routes: ["武陵四秀"] },
+      { id: 53, name: "伊澤山", elevation: 3297, grade: "B", range: "雪山山脈", lat: 24.4694, lng: 121.2450, titles: ["九平"], routes: ["大小霸群峰"] },
+      { id: 54, name: "卑南主山", elevation: 3295, grade: "C", range: "中央山脈南段", lat: 23.0519, lng: 120.8736, titles: ["十崇"], routes: ["南一段"] },
+      { id: 55, name: "干卓萬山", elevation: 3284, grade: "C+", range: "中央山脈中段", lat: 23.9036, lng: 121.1475, titles: ["七峭"], routes: ["干卓萬群峰"] },
+      { id: 56, name: "太魯閣大山", elevation: 3283, grade: "C+", range: "中央山脈北段", lat: 24.0872, lng: 121.4178, titles: ["十崇"], routes: ["奇萊東稜"] },
+      { id: 57, name: "轆轆山", elevation: 3279, grade: "C", range: "中央山脈中段", lat: 23.3689, lng: 121.0289, titles: ["九平"], routes: ["南二段"] },
+      { id: 58, name: "內嶺爾山", elevation: 3275, grade: "C+", range: "中央山脈中段", lat: 23.6275, lng: 121.1456, titles: ["十崇"], routes: ["南三段"] },
+      { id: 59, name: "鈴鳴山", elevation: 3272, grade: "B", range: "中央山脈北段", lat: 24.2422, lng: 121.3522, titles: ["八秀"], routes: ["北二段"] },
+      { id: 60, name: "郡大山", elevation: 3265, grade: "A", range: "玉山山脈", lat: 23.5786, lng: 120.9628, titles: ["八秀"], routes: ["百岳單攻精選"] },
+      { id: 61, name: "喀西帕南山", elevation: 3264, grade: "C+", range: "中央山脈中段", lat: 23.4650, lng: 121.1683, titles: ["十翠"], routes: ["馬博橫斷"] },
+      { id: 62, name: "能高山", elevation: 3262, grade: "C", range: "中央山脈北段", lat: 23.9922, lng: 121.2603, titles: ["九峨"], routes: ["能高安東軍", "北三段"] },
+      { id: 63, name: "火山", elevation: 3258, grade: "C+", range: "中央山脈中段", lat: 23.8617, lng: 121.1603, titles: ["八銳"], routes: ["干卓萬群峰"] },
+      { id: 64, name: "劍山", elevation: 3253, grade: "C", range: "雪山山脈", lat: 24.2878, lng: 121.1869, titles: ["九峨"], routes: ["百岳單攻精選"] },
+      { id: 65, name: "屏風山", elevation: 3250, grade: "C", range: "中央山脈北段", lat: 24.1511, lng: 121.3450, titles: ["七峭"], routes: ["中橫四辣"] },
+      { id: 66, name: "小關山", elevation: 3249, grade: "C", range: "中央山脈南段", lat: 23.1514, lng: 120.8758, titles: ["九峨"], routes: ["南一段"] },
+      { id: 67, name: "義西請馬至山", elevation: 3245, grade: "C+", range: "中央山脈中段", lat: 23.5750, lng: 121.1233, titles: ["七峭"], routes: ["南三段"] },
+      { id: 68, name: "牧山", elevation: 3241, grade: "C+", range: "中央山脈中段", lat: 23.8567, lng: 121.1489, titles: ["九平"], routes: ["干卓萬群峰"] },
+      { id: 69, name: "玉山前峰", elevation: 3239, grade: "A", range: "玉山山脈", lat: 23.4731, lng: 120.9161, titles: ["八小巒"], routes: ["玉山前五峰", "百岳單攻精選"] },
+      { id: 70, name: "石門山", elevation: 3237, grade: "A", range: "中央山脈北段", lat: 24.1528, lng: 121.2844, titles: ["八小巒"], routes: ["合歡群峰"] },
+      { id: 71, name: "無雙山", elevation: 3185, grade: "C+", range: "中央山脈中段", lat: 23.6219, lng: 121.0358, titles: ["八銳"], routes: ["南三段"] },
+      { id: 72, name: "塔關山", elevation: 3222, grade: "A", range: "中央山脈南段", lat: 23.2519, lng: 120.9394, titles: ["八銳"], routes: ["南橫三星"] },
+      { id: 73, name: "馬比杉山", elevation: 3211, grade: "C", range: "中央山脈北段", lat: 24.3556, lng: 121.4883, titles: ["九平"], routes: ["北一段（南湖群峰）"] },
+      { id: 74, name: "達芬尖山", elevation: 3208, grade: "C", range: "中央山脈中段", lat: 23.4422, lng: 121.0314, titles: ["三尖"], routes: ["南二段"] },
+      { id: 75, name: "雪山東峰", elevation: 3201, grade: "A", range: "雪山山脈", lat: 24.3886, lng: 121.2747, titles: ["八小巒"], routes: ["雪山主東", "百岳單攻精選"] },
+      { id: 76, name: "南華山", elevation: 3184, grade: "A", range: "中央山脈北段", lat: 24.0369, lng: 121.2817, titles: ["八秀"], routes: ["奇萊南華"] },
+      { id: 77, name: "關山嶺山", elevation: 3176, grade: "A", range: "中央山脈南段", lat: 23.2714, lng: 120.9600, titles: ["八小巒"], routes: ["南橫三星"] },
+      { id: 78, name: "海諾南山", elevation: 3175, grade: "C", range: "中央山脈南段", lat: 23.1972, lng: 120.8969, titles: ["十潤"], routes: ["南一段"] },
+      { id: 79, name: "中雪山", elevation: 3173, grade: "B", range: "雪山山脈", lat: 24.3358, lng: 121.0736, titles: ["十翠"], routes: ["百岳單攻精選"] },
+      { id: 80, name: "閂山", elevation: 3168, grade: "B", range: "中央山脈北段", lat: 24.2736, lng: 121.3183, titles: ["十潤"], routes: ["北二段"] },
+      { id: 81, name: "甘薯峰", elevation: 3158, grade: "C+", range: "中央山脈北段", lat: 24.2817, lng: 121.3911, titles: ["八小巒"], routes: ["北二段"] },
+      { id: 82, name: "合歡西峰", elevation: 3145, grade: "B", range: "中央山脈北段", lat: 24.1872, lng: 121.2450, titles: ["十翠"], routes: ["合歡群峰", "百岳單攻精選"] },
+      { id: 83, name: "審馬陣山", elevation: 3141, grade: "B", range: "中央山脈北段", lat: 24.3822, lng: 121.4106, titles: ["九平"], routes: ["北一段（南湖群峰）"] },
+      { id: 84, name: "喀拉業山", elevation: 3133, grade: "B", range: "雪山山脈", lat: 24.4508, lng: 121.3211, titles: ["四秀（武陵四秀）"], routes: ["武陵四秀", "百岳單攻精選"] },
+      { id: 85, name: "庫哈諾辛山", elevation: 3115, grade: "A", range: "中央山脈南段", lat: 23.2556, lng: 120.9103, titles: ["十翠"], routes: ["南橫三星", "南一段"] },
+      { id: 86, name: "加利山", elevation: 3112, grade: "B", range: "雪山山脈", lat: 24.4778, lng: 121.2169, titles: ["九平"], routes: ["大小霸群峰"] },
+      { id: 87, name: "白石山", elevation: 3110, grade: "C", range: "中央山脈北段", lat: 23.9089, lng: 121.2750, titles: ["十潤"], routes: ["能高安東軍", "北三段"] },
+      { id: 88, name: "磐石山", elevation: 3106, grade: "C+", range: "中央山脈北段", lat: 24.1011, lng: 121.3836, titles: ["九平"], routes: ["奇萊東稜"] },
+      { id: 89, name: "帕托魯山", elevation: 3101, grade: "C+", range: "中央山脈北段", lat: 24.0931, lng: 121.4664, titles: ["十潤"], routes: ["奇萊東稜"] },
+      { id: 90, name: "北大武山", elevation: 3092, grade: "B", range: "中央山脈南段", lat: 22.6272, lng: 120.7614, titles: ["五嶽"], routes: ["北大武山"] },
+      { id: 91, name: "西巒大山", elevation: 3081, grade: "B", range: "玉山山脈", lat: 23.6947, lng: 120.9442, titles: ["十翠"], routes: ["百岳單攻精選"] },
+      { id: 92, name: "塔芬山", elevation: 3070, grade: "C", range: "中央山脈中段", lat: 23.4189, lng: 121.0289, titles: ["八小巒"], routes: ["南二段"] },
+      { id: 93, name: "立霧主山", elevation: 3070, grade: "C+", range: "中央山脈北段", lat: 24.1228, lng: 121.4519, titles: ["九峨"], routes: ["奇萊東稜"] },
+      { id: 94, name: "安東軍山", elevation: 3068, grade: "C", range: "中央山脈北段", lat: 23.8736, lng: 121.2664, titles: ["十潤"], routes: ["能高安東軍", "北三段"] },
+      { id: 95, name: "光頭山", elevation: 3060, grade: "C", range: "中央山脈北段", lat: 23.9308, lng: 121.2725, titles: ["九平"], routes: ["能高安東軍", "北三段"] },
+      { id: 96, name: "羊頭山", elevation: 3035, grade: "A", range: "中央山脈北段", lat: 24.2019, lng: 121.3847, titles: ["八小巒"], routes: ["中橫四辣", "百岳單攻精選"] },
+      { id: 97, name: "盆駒山", elevation: 3022, grade: "C+", range: "中央山脈中段", lat: 23.5414, lng: 121.0319, titles: ["十翠"], routes: ["馬博橫斷"] },
+      { id: 98, name: "布拉克桑山", elevation: 3020, grade: "C+", range: "中央山脈中段", lat: 23.2597, lng: 121.0872, titles: ["十潤"], routes: ["新康橫斷"] },
+      { id: 99, name: "六順山", elevation: 2999, grade: "C", range: "中央山脈中段", lat: 23.7233, lng: 121.2367, titles: ["十翠"], routes: ["北三段"] },
+      { id: 100, name: "鹿山", elevation: 2981, grade: "C", range: "玉山山脈", lat: 23.4383, lng: 120.9906, titles: ["十翠"], routes: ["玉山後四峰"] }
+    ];
+
+    // 經典稱號與百岳路線順序定義
+    const CLASSIC_TITLES = [
+      "五嶽", "三尖", "一奇", "十峻", "八秀", "十崇", "三高",
+      "四秀（武陵四秀）", "九峨", "十潤", "七峭", "八銳", "八小巒", "九平", "十翠"
+    ];
+
+    const CLASSIC_ROUTES = [
+      "玉山前五峰", "玉山後四峰", "雪山主東", "武陵四秀", "大小霸群峰",
+      "聖稜線", "合歡群峰", "奇萊主北", "奇萊南華", "奇萊東稜",
+      "能高安東軍", "北一段（南湖群峰）", "北二段", "北三段",
+      "南一段", "南二段", "南三段", "馬博橫斷", "新康橫斷",
+      "干卓萬群峰", "嘉明湖（三叉向陽）", "南橫三星", "北大武山",
+      "中橫四辣", "百岳單攻精選"
+    ];
+
+    // =========================================================================
+    // 2. 五大裝備分類定義與 22 件輕量化範例裝備
+    // =========================================================================
+    const GEAR_CATEGORIES = {
+      sleep: {
+        id: 'sleep',
+        name: '睡眠系統',
+        color: '#3B6978',
+        bgLight: '#EAF2F5',
+        icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>'
+      },
+      cook: {
+        id: 'cook',
+        name: '炊煮系統',
+        color: '#D96B43',
+        bgLight: '#FBF0EB',
+        icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>'
+      },
+      essential: {
+        id: 'essential',
+        name: '必要裝備',
+        color: '#2B463C',
+        bgLight: '#EAF0ED',
+        icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>'
+      },
+      electronics: {
+        id: 'electronics',
+        name: '電子產品',
+        color: '#4A5568',
+        bgLight: '#EDF2F7',
+        icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+      },
+      food: {
+        id: 'food',
+        name: '食物',
+        color: '#C68B2C',
+        bgLight: '#FBF5E8',
+        icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>'
+      }
+    };
+
+    const SAMPLE_GEAR = [
+      { id: 'g1', name: '輕量雙人帳篷', category: 'sleep', weight: 1180, note: '含營釘與地布' },
+      { id: 'g2', name: '羽絨睡袋 900FP', category: 'sleep', weight: 540, note: '舒適溫標 0°C' },
+      { id: 'g3', name: 'R值 4.2 充氣睡墊', category: 'sleep', weight: 370, note: 'Regular 尺寸' },
+      { id: 'g4', name: '超輕充氣枕頭', category: 'sleep', weight: 65, note: '防滑表布' },
+      { id: 'g5', name: '鈦金屬單層鍋 750ml', category: 'cook', weight: 115, note: '含鍋蓋與網袋' },
+      { id: 'g6', name: '輕量攻頂爐頭', category: 'cook', weight: 87, note: '含防風片' },
+      { id: 'g7', name: '230g 高山瓦斯罐', category: 'cook', weight: 380, note: '含空罐總重' },
+      { id: 'g8', name: '鈦金屬長柄湯匙', category: 'cook', weight: 18, note: '適合深袋乾燥飯' },
+      { id: 'g9', name: '防風打火機', category: 'cook', weight: 22, note: '備用點火' },
+      { id: 'g10', name: '50L 輕量化登山背包', category: 'essential', weight: 980, note: '含防水內袋' },
+      { id: 'g11', name: 'GORE-TEX 防水硬殼外套', category: 'essential', weight: 320, note: '三層防水透氣' },
+      { id: 'g12', name: '輕量防水雨褲', category: 'essential', weight: 165, note: '側開拉鍊' },
+      { id: 'g13', name: '羽絨保暖中層外套', category: 'essential', weight: 280, note: '營地保暖' },
+      { id: 'g14', name: '折疊碳纖維登山杖 (一對)', category: 'essential', weight: 340, note: '快扣鎖定' },
+      { id: 'g15', name: '個人急救包＆求生毯', category: 'essential', weight: 160, note: '含高山症藥物' },
+      { id: 'g16', name: '折疊軟水袋 2L', category: 'essential', weight: 45, note: '營地取水用' },
+      { id: 'g17', name: 'USB-C 充電式頭燈', category: 'electronics', weight: 78, note: '400 流明' },
+      { id: 18, id: 'g18', name: '10000mAh 輕量行動電源', category: 'electronics', weight: 185, note: '含充電短線' },
+      { id: 'g19', name: '衛星通訊器 (inReach)', category: 'electronics', weight: 100, note: 'SOS 緊急定位' },
+      { id: 'g20', name: '登山乾燥飯 (單包)', category: 'food', weight: 120, note: '熱水沖泡 15 分鐘' },
+      { id: 'g21', name: '行動糧（堅果/能量棒/鹽糖）', category: 'food', weight: 350, note: '單日份量' },
+      { id: 'g22', name: '濾掛咖啡＆熱可可粉', category: 'food', weight: 65, note: '早晚熱飲' }
+    ];
+
+    // =========================================================================
+    // 3. 應用程式狀態與 LocalStorage 管理
+    // =========================================================================
+    const STORAGE_KEY = 'taiwan_baiyue_map_gear_v2';
+
+    let appState = {
+      peakRecords: {},
+      inventory: [],
+      trips: [],
+      activeTripId: ''
+    };
+
+    let currentGroupTab = 'titles'; // 'titles' | 'routes'
+    let activeGroupFilter = null;   // { type: 'title'|'route', name: string } | null
+    let currentGearCatFilter = 'all';
+    let editingPeakId = null;
+    let pendingConfirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('taiwan_baiyue_gear_app_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.peakRecords = parsed.peakRecords || {};
+          appState.inventory = Array.isArray(parsed.inventory) && parsed.inventory.length > 0
+            ? parsed.inventory : JSON.parse(JSON.stringify(SAMPLE_GEAR));
+          appState.trips = Array.isArray(parsed.trips) && parsed.trips.length > 0
+            ? parsed.trips : getDefaultTrips();
+          appState.activeTripId = parsed.activeTripId || appState.trips[0].id;
+        } else {
+          appState.inventory = JSON.parse(JSON.stringify(SAMPLE_GEAR));
+          appState.trips = getDefaultTrips();
+          appState.activeTripId = appState.trips[0].id;
+          saveState();
+        }
+      } catch (err) {
+        appState.inventory = JSON.parse(JSON.stringify(SAMPLE_GEAR));
+        appState.trips = getDefaultTrips();
+        appState.activeTripId = appState.trips[0].id;
+      }
+    }
+
+    function getDefaultTrips() {
+      return [
+        {
+          id: 'trip_3d2n',
+          name: '三天兩夜百岳重裝',
+          items: [
+            { gearId: 'g1', qty: 1 }, { gearId: 'g2', qty: 1 }, { gearId: 'g3', qty: 1 },
+            { gearId: 'g5', qty: 1 }, { gearId: 'g6', qty: 1 }, { gearId: 'g7', qty: 1 },
+            { gearId: 'g10', qty: 1 }, { gearId: 'g11', qty: 1 }, { gearId: 'g12', qty: 1 },
+            { gearId: 'g15', qty: 1 }, { gearId: 'g17', qty: 1 }, { gearId: 'g18', qty: 1 },
+            { gearId: 'g20', qty: 3 }, { gearId: 'g21', qty: 2 }
+          ]
+        },
+        {
+          id: 'trip_dayhike',
+          name: '百岳單攻輕裝',
+          items: [
+            { gearId: 'g11', qty: 1 }, { gearId: 'g14', qty: 1 },
+            { gearId: 'g15', qty: 1 }, { gearId: 'g17', qty: 1 }, { gearId: 'g21', qty: 1 }
+          ]
+        }
+      ];
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        showToast('儲存失敗：瀏覽器空間不足', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 4. 台灣 SVG 地圖投影、繪製與縮放平移引擎
+    // =========================================================================
+    // 真實經緯度投影參數：東經 119.9°~122.1°，北緯 21.85°~25.35° -> SVG 440 x 700
+    function projectCoord(lng, lat) {
+      const x = ((lng - 119.9) / (122.1 - 119.9)) * 440;
+      const y = ((25.35 - lat) / (25.35 - 21.85)) * 700;
+      return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+    }
+
+    // 精準台灣本島海岸線經緯度座標點（順時針）
+    const TAIWAN_COAST_COORDS = [
+      [121.53, 25.30], [121.66, 25.22], [121.82, 25.14], [121.99, 25.01], [121.92, 24.85],
+      [121.83, 24.66], [121.86, 24.53], [121.74, 24.30], [121.65, 24.06], [121.59, 23.86],
+      [121.51, 23.60], [121.41, 23.28], [121.28, 22.95], [121.15, 22.75], [120.99, 22.52],
+      [120.89, 22.25], [120.88, 22.02], [120.85, 21.90], [120.73, 21.93], [120.69, 22.10],
+      [120.61, 22.36], [120.43, 22.48], [120.28, 22.62], [120.18, 22.90], [120.06, 23.13],
+      [120.12, 23.43], [120.16, 23.75], [120.36, 24.05], [120.54, 24.32], [120.72, 24.62],
+      [120.92, 24.85], [121.08, 25.05], [121.32, 25.16], [121.43, 25.25]
+    ];
+
+    // 山脈主稜線示意經緯度
+    const RIDGE_LINES = [
+      // 中央山脈
+      [[121.50, 24.48], [121.43, 24.35], [121.33, 24.12], [121.27, 23.95], [121.14, 23.65], [121.05, 23.48], [120.99, 23.30], [120.88, 23.08], [120.76, 22.62]],
+      // 雪山山脈
+      [[121.48, 24.65], [121.26, 24.45], [121.23, 24.38], [121.12, 24.32], [121.11, 24.19]],
+      // 玉山山脈
+      [[120.96, 23.69], [120.96, 23.58], [120.96, 23.47], [120.94, 23.41]]
+    ];
+
+    let mapTransform = { x: 0, y: 0, scale: 1 };
+    let isMapDragging = false;
+    let dragStart = { x: 0, y: 0 };
+
+    function initTaiwanMapBase() {
+      // 1. 經緯網格
+      const gridLayer = document.getElementById('mapGridLayer');
+      let gridHtml = '';
+      for (let lng = 120.0; lng <= 122.0; lng += 0.5) {
+        const p1 = projectCoord(lng, 25.35);
+        const p2 = projectCoord(lng, 21.85);
+        gridHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" />`;
+      }
+      for (let lat = 22.0; lat <= 25.0; lat += 0.5) {
+        const p1 = projectCoord(119.9, lat);
+        const p2 = projectCoord(122.1, lat);
+        gridHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" />`;
+      }
+      gridLayer.innerHTML = gridHtml;
+
+      // 2. 台灣本島輪廓與山脈等高線
+      const islandLayer = document.getElementById('taiwanIslandLayer');
+      const pts = TAIWAN_COAST_COORDS.map(([lng, lat]) => {
+        const p = projectCoord(lng, lat);
+        return `${p.x},${p.y}`;
+      }).join(' ');
+
+      const ridgePaths = RIDGE_LINES.map(line => {
+        const d = line.map(([lng, lat], idx) => {
+          const p = projectCoord(lng, lat);
+          return `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`;
+        }).join(' ');
+        return `<path d="${d}" fill="none" stroke="#2B463C" stroke-opacity="0.16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3"/>`;
+      }).join('');
+
+      islandLayer.innerHTML = `
+        <polygon points="${pts}" fill="url(#landGrad)" stroke="#2B463C" stroke-opacity="0.35" stroke-width="1.8" stroke-linejoin="round" />
+        ${ridgePaths}
+      `;
+
+      setupMapPanZoom();
+    }
+
+    function renderMapMarkers() {
+      const layer = document.getElementById('peaksMarkerLayer');
+      const highlightIds = getActiveGroupPeakIds();
+
+      // 排序讓已完登與高亮的標記繪製在最上層
+      const sorted = [...TAIWAN_100_PEAKS].sort((a, b) => {
+        const aDone = !!(appState.peakRecords[a.id] && appState.peakRecords[a.id].completed);
+        const bDone = !!(appState.peakRecords[b.id] && appState.peakRecords[b.id].completed);
+        const aHi = highlightIds ? highlightIds.has(a.id) : false;
+        const bHi = highlightIds ? highlightIds.has(b.id) : false;
+        if (aHi !== bHi) return aHi ? 1 : -1;
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        return a.elevation - b.elevation;
+      });
+
+      const invScale = Math.max(0.45, Math.min(1.15, 1 / Math.sqrt(mapTransform.scale)));
+
+      layer.innerHTML = sorted.map(p => {
+        const { x, y } = projectCoord(p.lng, p.lat);
+        const isDone = !!(appState.peakRecords[p.id] && appState.peakRecords[p.id].completed);
+        const isDimmed = highlightIds && !highlightIds.has(p.id);
+        const isHighlighted = highlightIds && highlightIds.has(p.id);
+
+        const cls = `peak-marker ${isDimmed ? 'peak-dimmed' : ''} ${isHighlighted ? 'peak-highlighted' : ''}`;
+
+        // 已完成：鮮明彩色 ⛰️ + 微光暈；未解鎖：灰階山形 SVG
+        const iconMarkup = isDone
+          ? `
+            <circle cx="0" cy="0" r="11" fill="${isHighlighted ? 'url(#highlightRing)' : 'url(#completedGlow)'}"/>
+            <circle cx="0" cy="0" r="6.8" fill="#FFFFFF" fill-opacity="0.88" stroke="${isHighlighted ? '#D96B43' : '#2B463C'}" stroke-width="${isHighlighted ? '1.4' : '0.9'}"/>
+            <text x="0" y="3.8" text-anchor="middle" font-size="10.5" style="pointer-events:none;">⛰️</text>
+          `
+          : `
+            ${isHighlighted ? '<circle cx="0" cy="0" r="9.5" fill="url(#highlightRing)" stroke="#D96B43" stroke-width="0.9" stroke-dasharray="2,1.5"/>' : ''}
+            <g opacity="${isHighlighted ? '0.95' : '0.78'}">
+              <path d="M 0 -5.5 L -6.2 4.5 L 6.2 4.5 Z" fill="#8A918E" stroke="#68706D" stroke-width="0.6" stroke-linejoin="round"/>
+              <path d="M 0 -5.5 L 2.2 -1.2 L 0 -0.2 L -2.2 -1.2 Z" fill="#D5D9D7"/>
+            </g>
+          `;
+
+        return `
+          <g class="${cls}" transform="translate(${x}, ${y}) scale(${invScale})"
+             onmouseenter="showMapTooltip(event, ${p.id})"
+             onmousemove="moveMapTooltip(event)"
+             onmouseleave="hideMapTooltip()"
+             onclick="handleMapPeakClick(event, ${p.id})">
+            <g class="marker-inner">${iconMarkup}</g>
+          </g>
+        `;
+      }).join('');
+    }
+
+    function applyMapTransform() {
+      const vp = document.getElementById('mapViewport');
+      vp.setAttribute('transform', `translate(${mapTransform.x}, ${mapTransform.y}) scale(${mapTransform.scale})`);
+      document.getElementById('mapZoomLabel').textContent = `${mapTransform.scale.toFixed(1)}x`;
+      renderMapMarkers();
+    }
+
+    function zoomMap(factor, centerX = 220, centerY = 350) {
+      const newScale = Math.max(0.85, Math.min(7, mapTransform.scale * factor));
+      const actualFactor = newScale / mapTransform.scale;
+      mapTransform.x = centerX - (centerX - mapTransform.x) * actualFactor;
+      mapTransform.y = centerY - (centerY - mapTransform.y) * actualFactor;
+      mapTransform.scale = newScale;
+      applyMapTransform();
+    }
+
+    function focusMapRegion(region) {
+      const presets = {
+        all: { x: 0, y: 0, scale: 1 },
+        north: { x: -390, y: -230, scale: 2.8 },    // 雪山・大小霸・南湖
+        central: { x: -450, y: -480, scale: 3.0 },  // 合歡・奇萊・能高
+        yushan: { x: -440, y: -840, scale: 3.3 },   // 玉山・南二段・馬博
+        south: { x: -240, y: -880, scale: 2.6 }     // 南部大武・南橫
+      };
+      mapTransform = { ...(presets[region] || presets.all) };
+      applyMapTransform();
+    }
+
+    function setupMapPanZoom() {
+      const container = document.getElementById('taiwanMapContainer');
+      const svg = document.getElementById('taiwanMapSvg');
+
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = svg.getBoundingClientRect();
+        const svgX = ((e.clientX - rect.left) / rect.width) * 440;
+        const svgY = ((e.clientY - rect.top) / rect.height) * 700;
+        const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+        zoomMap(factor, svgX, svgY);
+      }, { passive: false });
+
+      container.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.peak-marker') || e.target.closest('button')) return;
+        isMapDragging = true;
+        dragStart = { x: e.clientX, y: e.clientY };
+        container.setPointerCapture(e.pointerId);
+      });
+
+      container.addEventListener('pointermove', (e) => {
+        if (!isMapDragging) return;
+        const rect = svg.getBoundingClientRect();
+        const dx = ((e.clientX - dragStart.x) / rect.width) * 440;
+        const dy = ((e.clientY - dragStart.y) / rect.height) * 700;
+        mapTransform.x += dx;
+        mapTransform.y += dy;
+        dragStart = { x: e.clientX, y: e.clientY };
+        const vp = document.getElementById('mapViewport');
+        vp.setAttribute('transform', `translate(${mapTransform.x}, ${mapTransform.y}) scale(${mapTransform.scale})`);
+      });
+
+      container.addEventListener('pointerup', () => { isMapDragging = false; });
+      container.addEventListener('pointercancel', () => { isMapDragging = false; });
+    }
+
+    function showMapTooltip(e, peakId) {
+      const peak = TAIWAN_100_PEAKS.find(p => p.id === peakId);
+      if (!peak) return;
+      const isDone = !!(appState.peakRecords[peakId] && appState.peakRecords[peakId].completed);
+
+      document.getElementById('ttName').textContent = peak.name;
+      const statusEl = document.getElementById('ttStatus');
+      statusEl.textContent = isDone ? '已完登 ⛰️' : '未解鎖';
+      statusEl.className = isDone
+        ? 'text-[10px] px-1.5 py-0.5 rounded bg-terracotta text-white font-semibold'
+        : 'text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-cream/80';
+
+      document.getElementById('ttMeta').textContent = `${peak.elevation.toLocaleString()} m · ${peak.range} · ${peak.grade}級`;
+      const allTags = [...peak.titles, ...peak.routes].join(' · ');
+      document.getElementById('ttTags').textContent = allTags;
+
+      const tt = document.getElementById('mapTooltip');
+      tt.classList.remove('hidden');
+      moveMapTooltip(e);
+    }
+
+    function moveMapTooltip(e) {
+      const container = document.getElementById('taiwanMapContainer');
+      const tt = document.getElementById('mapTooltip');
+      const rect = container.getBoundingClientRect();
+      let left = e.clientX - rect.left + 14;
+      let top = e.clientY - rect.top - 12;
+      if (left + 230 > rect.width) left = e.clientX - rect.left - 240;
+      if (top + 95 > rect.height) top = rect.height - 105;
+      if (top < 8) top = 8;
+      tt.style.left = `${left}px`;
+      tt.style.top = `${top}px`;
+    }
+
+    function hideMapTooltip() {
+      document.getElementById('mapTooltip').classList.add('hidden');
+    }
+
+    function handleMapPeakClick(e, peakId) {
+      e.stopPropagation();
+      hideMapTooltip();
+      openPeakModal(peakId);
+    }
+
+    // =========================================================================
+    // 5. 路線與稱號「一鍵勾選」與篩選連動邏輯
+    // =========================================================================
+    function switchGroupTab(tab) {
+      currentGroupTab = tab;
+      const btnT = document.getElementById('groupTabTitles');
+      const btnR = document.getElementById('groupTabRoutes');
+      if (tab === 'titles') {
+        btnT.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-pine shadow-xs';
+        btnR.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-pine/65 hover:text-pine';
+      } else {
+        btnR.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-pine shadow-xs';
+        btnT.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-pine/65 hover:text-pine';
+      }
+      renderGroupCards();
+    }
+
+    function getPeaksInGroup(type, name) {
+      return TAIWAN_100_PEAKS.filter(p =>
+        type === 'title' ? p.titles.includes(name) : p.routes.includes(name)
+      );
+    }
+
+    function getActiveGroupPeakIds() {
+      if (!activeGroupFilter) return null;
+      const peaks = getPeaksInGroup(activeGroupFilter.type, activeGroupFilter.name);
+      return new Set(peaks.map(p => p.id));
+    }
+
+    function renderGroupCards() {
+      const list = currentGroupTab === 'titles' ? CLASSIC_TITLES : CLASSIC_ROUTES;
+      const type = currentGroupTab === 'titles' ? 'title' : 'route';
+      const container = document.getElementById('groupCardsContainer');
+
+      container.innerHTML = list.map(name => {
+        const peaks = getPeaksInGroup(type, name);
+        const total = peaks.length;
+        const doneCount = peaks.filter(p => appState.peakRecords[p.id] && appState.peakRecords[p.id].completed).length;
+        const isAllDone = total > 0 && doneCount === total;
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+        const isSelected = activeGroupFilter && activeGroupFilter.type === type && activeGroupFilter.name === name;
+        const previewNames = peaks.slice(0, 4).map(p => p.name).join('、') + (total > 4 ? ` 等 ${total} 座` : '');
+
+        return `
+          <div class="p-3 rounded-xl border transition-all flex flex-col justify-between gap-2.5 ${isSelected ? 'bg-terracotta/5 border-terracotta shadow-xs' : isAllDone ? 'bg-emerald-50/50 border-pine/25' : 'bg-cream/60 border-pine/10 hover:border-pine/30'}">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-pine truncate">${name}</h3>
+                <span class="text-xs font-bold shrink-0 ${isAllDone ? 'text-forest' : 'text-pine/70'}">${doneCount}/${total}</span>
+              </div>
+              <div class="w-full h-1.5 bg-stonebg rounded-full overflow-hidden mt-1.5">
+                <div class="h-full ${isAllDone ? 'bg-forest' : 'bg-terracotta'} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+              <p class="text-[11px] text-mist mt-1.5 line-clamp-1" title="${peaks.map(p => p.name).join('、')}">${previewNames}</p>
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button onclick="toggleGroupComplete('${type}', '${name}')"
+                class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition ${isAllDone ? 'bg-forest text-white hover:bg-pine' : 'bg-pine text-cream hover:bg-pine-dark'}">
+                ${isAllDone ? '已全數完登 ✓' : '一鍵全選'}
+              </button>
+              <button onclick="selectGroupFilter('${type}', '${name}')"
+                class="py-1.5 px-2.5 rounded-lg text-[11px] font-semibold border transition ${isSelected ? 'bg-terracotta text-white border-terracotta' : 'bg-white text-pine border-pine/15 hover:border-terracotta hover:text-terracotta'}">
+                檢視山頭
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleGroupComplete(type, name) {
+      const peaks = getPeaksInGroup(type, name);
+      if (peaks.length === 0) return;
+
+      // 儲存快照以供 Undo 復原
+      const prevSnapshot = JSON.parse(JSON.stringify(appState.peakRecords));
+      const allDone = peaks.every(p => appState.peakRecords[p.id] && appState.peakRecords[p.id].completed);
+      const today = new Date().toISOString().split('T')[0];
+
+      peaks.forEach(p => {
+        const rec = appState.peakRecords[p.id] || { completed: false, date: '', note: '' };
+        rec.completed = !allDone;
+        if (rec.completed && !rec.date) rec.date = today;
+        appState.peakRecords[p.id] = rec;
+      });
+
+      saveState();
+      refreshAllPeaksUI();
+
+      const msg = allDone
+        ? `已取消「${name}」全部 ${peaks.length} 座百岳勾選`
+        : `已一鍵完登「${name}」全部 ${peaks.length} 座百岳 ⛰️`;
+
+      showToast(msg, 'success', () => {
+        appState.peakRecords = prevSnapshot;
+        saveState();
+        refreshAllPeaksUI();
+        showToast('已復原剛剛的批次操作');
+      });
+    }
+
+    function selectGroupFilter(type, name) {
+      if (activeGroupFilter && activeGroupFilter.type === type && activeGroupFilter.name === name) {
+        clearGroupFilter();
+        return;
+      }
+      activeGroupFilter = { type, name };
+      document.getElementById('mapActiveGroupBadge').textContent = `高亮：${name}`;
+      document.getElementById('mapActiveGroupBadge').classList.remove('hidden');
+      document.getElementById('clearMapHighlightBtn').classList.remove('hidden');
+      document.getElementById('activeFilterBanner').classList.remove('hidden');
+      document.getElementById('activeFilterText').textContent = `篩選中：${name}`;
+      renderGroupCards();
+      renderMapMarkers();
+      renderPeaks();
+    }
+
+    function clearGroupFilter() {
+      activeGroupFilter = null;
+      document.getElementById('mapActiveGroupBadge').classList.add('hidden');
+      document.getElementById('clearMapHighlightBtn').classList.add('hidden');
+      document.getElementById('activeFilterBanner').classList.add('hidden');
+      renderGroupCards();
+      renderMapMarkers();
+      renderPeaks();
+    }
+
+    function refreshAllPeaksUI() {
+      renderPeakDashboard();
+      renderGroupCards();
+      renderMapMarkers();
+      renderPeaks();
+    }
+
+    // =========================================================================
+    // 6. 百岳儀表板與清單渲染
+    // =========================================================================
+    function renderPeakDashboard() {
+      let completedCount = 0;
+      let maxElev = 0;
+      const gradeTotals = { A: 0, B: 0, C: 0, 'C+': 0 };
+      const gradeCompleted = { A: 0, B: 0, C: 0, 'C+': 0 };
+
+      TAIWAN_100_PEAKS.forEach(p => {
+        gradeTotals[p.grade] = (gradeTotals[p.grade] || 0) + 1;
+        const rec = appState.peakRecords[p.id];
+        if (rec && rec.completed) {
+          completedCount++;
+          gradeCompleted[p.grade] = (gradeCompleted[p.grade] || 0) + 1;
+          if (p.elevation > maxElev) maxElev = p.elevation;
+        }
+      });
+
+      const pct = Math.round((completedCount / 100) * 100);
+      document.getElementById('statCompletedCount').textContent = completedCount;
+      document.getElementById('statPercentBadge').textContent = `${pct}%`;
+      document.getElementById('statProgressBar').style.width = `${pct}%`;
+      document.getElementById('statMaxElevation').textContent = maxElev > 0 ? `${maxElev.toLocaleString()} m` : '尚未紀錄';
+
+      let msg = '點選地圖山頭、路線一鍵勾選或下方清單，開始點亮你的台灣百岳地圖！';
+      if (completedCount === 100) msg = '恭喜完成台灣百岳 100 座全制霸！台灣山林已全數點亮 ⛰️';
+      else if (completedCount >= 50) msg = '已跨越半百里程碑，繼續享受每一座高山的壯闊風景！';
+      else if (completedCount >= 10) msg = '穩健累積中！每一次登頂都是與自己對話的美好旅程。';
+      else if (completedCount > 0) msg = '很棒的開始！點擊地圖上的山頭也能編輯完登日期與攀登筆記。';
+      document.getElementById('statEncouragement').textContent = msg;
+
+      const gradeColors = {
+        A: { bar: 'bg-emerald-600', badge: 'text-emerald-700 bg-emerald-50' },
+        B: { bar: 'bg-teal-600', badge: 'text-teal-700 bg-teal-50' },
+        C: { bar: 'bg-amber-600', badge: 'text-amber-700 bg-amber-50' },
+        'C+': { bar: 'bg-terracotta', badge: 'text-terracotta bg-orange-50' }
+      };
+
+      document.getElementById('gradeStatsContainer').innerHTML = ['A', 'B', 'C', 'C+'].map(g => {
+        const done = gradeCompleted[g];
+        const total = gradeTotals[g];
+        const gPct = total > 0 ? Math.round((done / total) * 100) : 0;
+        return `
+          <div class="p-3 rounded-xl bg-cream/70 border border-pine/10">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${gradeColors[g].badge}">${g} 級</span>
+              <span class="text-xs font-semibold text-pine">${done}<span class="text-mist font-normal">/${total}</span></span>
+            </div>
+            <div class="w-full h-2 bg-stonebg rounded-full overflow-hidden">
+              <div class="h-full ${gradeColors[g].bar} rounded-full transition-all duration-500" style="width:${gPct}%"></div>
+            </div>
+            <p class="text-[10px] text-mist mt-1 text-right">${gPct}%</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPeaks() {
+      const search = document.getElementById('peakSearchInput').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('peakStatusFilter').value;
+      const gradeFilter = document.getElementById('peakGradeFilter').value;
+      const rangeFilter = document.getElementById('peakRangeFilter').value;
+      const sortBy = document.getElementById('peakSortSelect').value;
+      const groupIds = getActiveGroupPeakIds();
+
+      let filtered = TAIWAN_100_PEAKS.filter(p => {
+        if (groupIds && !groupIds.has(p.id)) return false;
+        const rec = appState.peakRecords[p.id] || {};
+        const isDone = !!rec.completed;
+        if (statusFilter === 'completed' && !isDone) return false;
+        if (statusFilter === 'uncompleted' && isDone) return false;
+        if (gradeFilter !== 'all' && p.grade !== gradeFilter) return false;
+        if (rangeFilter !== 'all' && p.range !== rangeFilter) return false;
+        if (search) {
+          const hay = `${p.name} ${p.titles.join(' ')} ${p.routes.join(' ')} ${p.range} ${p.elevation}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'elev-desc') return b.elevation - a.elevation;
+        if (sortBy === 'elev-asc') return a.elevation - b.elevation;
+        if (sortBy === 'id-asc') return a.id - b.id;
+        if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'zh-Hant');
+        if (sortBy === 'date-desc') {
+          const dA = (appState.peakRecords[a.id] && appState.peakRecords[a.id].date) || '';
+          const dB = (appState.peakRecords[b.id] && appState.peakRecords[b.id].date) || '';
+          return dB.localeCompare(dA) || b.elevation - a.elevation;
+        }
+        return 0;
+      });
+
+      document.getElementById('peakVisibleCount').textContent = filtered.length;
+      const container = document.getElementById('peaksListContainer');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-pine/10">
+            <p class="text-sm font-semibold text-pine/75">找不到符合條件的百岳</p>
+            <p class="text-xs text-mist mt-1">請嘗試調整搜尋關鍵字或清除路線篩選</p>
+          </div>`;
+        return;
+      }
+
+      const gradeBadgeClass = {
+        A: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        B: 'bg-teal-50 text-teal-700 border-teal-200',
+        C: 'bg-amber-50 text-amber-700 border-amber-200',
+        'C+': 'bg-orange-50 text-terracotta border-orange-200'
+      };
+
+      container.innerHTML = filtered.map(p => {
+        const rec = appState.peakRecords[p.id] || {};
+        const isDone = !!rec.completed;
+        const cardStyle = isDone
+          ? 'bg-emerald-50/45 border-forest/35 shadow-xs'
+          : 'bg-white border-pine/10 hover:border-pine/30';
+
+        const tagsHtml = [
+          ...p.titles.map(t => `<span class="px-1.5 py-0.5 rounded bg-pine/10 text-pine text-[10px] font-medium">${t}</span>`),
+          ...p.routes.map(r => `<span class="px-1.5 py-0.5 rounded bg-stonebg text-pine/75 text-[10px]">${r}</span>`)
+        ].join('');
+
+        return `
+          <div class="rounded-2xl p-4 border transition-all flex flex-col justify-between gap-2.5 ${cardStyle}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5 flex-1 min-w-0">
+                <button onclick="togglePeakComplete(${p.id}, this)" aria-label="切換完登狀態"
+                  class="mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border-2 transition-all ${isDone ? 'bg-pine border-pine text-white' : 'border-pine/25 bg-cream hover:border-pine'}">
+                  ${isDone ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                </button>
+                <div class="min-w-0 cursor-pointer flex-1" onclick="openPeakModal(${p.id})">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-mono text-mist">#${String(p.id).padStart(2, '0')}</span>
+                    <h3 class="text-base font-bold text-pine truncate">${p.name}</h3>
+                    ${isDone ? '<span class="text-xs">⛰️</span>' : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-0.5 text-[11px]">
+                    <span class="font-semibold text-pine/85">${p.elevation.toLocaleString()} m</span>
+                    <span class="text-mist/60">•</span>
+                    <span class="text-mist">${p.range}</span>
+                  </div>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${gradeBadgeClass[p.grade]}">${p.grade}級</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-pine/10 text-[11px]">
+              <span class="text-forest font-medium">${rec.date ? `完登：${rec.date}` : '<span class="text-mist/75">尚未紀錄日期</span>'}</span>
+              <button onclick="openPeakModal(${p.id})" class="text-mist hover:text-terracotta font-semibold flex items-center gap-1 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                ${rec.note ? '查看筆記' : '紀錄'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePeakComplete(peakId, btnEl) {
+      const rec = appState.peakRecords[peakId] || { completed: false, date: '', note: '' };
+      rec.completed = !rec.completed;
+      if (rec.completed && !rec.date) {
+        rec.date = new Date().toISOString().split('T')[0];
+      }
+      appState.peakRecords[peakId] = rec;
+      saveState();
+      if (btnEl) btnEl.classList.add('animate-pop');
+      refreshAllPeaksUI();
+      const peak = TAIWAN_100_PEAKS.find(p => p.id === peakId);
+      if (rec.completed) showToast(`已點亮「${peak.name}」(${peak.elevation}m) ⛰️`);
+    }
+
+    function openPeakModal(peakId) {
+      editingPeakId = peakId;
+      const peak = TAIWAN_100_PEAKS.find(p => p.id === peakId);
+      const rec = appState.peakRecords[peakId] || { completed: false, date: '', note: '' };
+
+      document.getElementById('modalPeakId').textContent = `#${String(peak.id).padStart(2, '0')}`;
+      document.getElementById('modalPeakGrade').textContent = `${peak.grade} 級`;
+      document.getElementById('modalPeakName').textContent = peak.name;
+      document.getElementById('modalPeakMeta').textContent = `${peak.elevation.toLocaleString()} m · ${peak.range}`;
+      document.getElementById('modalPeakBadges').innerHTML = [
+        ...peak.titles.map(t => `<span class="px-2 py-0.5 rounded bg-pine/10 text-pine text-[10px] font-semibold">${t}</span>`),
+        ...peak.routes.map(r => `<span class="px-2 py-0.5 rounded bg-stonebg text-pine/80 text-[10px]">${r}</span>`)
+      ].join('');
+
+      document.getElementById('modalPeakCompleted').checked = !!rec.completed;
+      document.getElementById('modalPeakDate').value = rec.date || '';
+      document.getElementById('modalPeakNote').value = rec.note || '';
+
+      const modal = document.getElementById('peakModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePeakModal() {
+      const modal = document.getElementById('peakModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingPeakId = null;
+    }
+
+    function savePeakModal() {
+      if (!editingPeakId) return;
+      const completed = document.getElementById('modalPeakCompleted').checked;
+      let date = document.getElementById('modalPeakDate').value;
+      if (completed && !date) date = new Date().toISOString().split('T')[0];
+
+      appState.peakRecords[editingPeakId] = {
+        completed,
+        date,
+        note: document.getElementById('modalPeakNote').value.trim()
+      };
+      saveState();
+      refreshAllPeaksUI();
+      closePeakModal();
+      showToast('百岳紀錄已儲存');
+    }
+
+    // =========================================================================
+    // 7. 分頁二：裝備庫、拖曳打包與重量計算器
+    // =========================================================================
+    function renderGearCategoryPills() {
+      const container = document.getElementById('gearCategoryPills');
+      const allBtn = `
+        <button onclick="setGearCatFilter('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${currentGearCatFilter === 'all' ? 'bg-pine text-white' : 'bg-stonebg text-pine/75 hover:bg-pine/10'}">
+          全部
+        </button>`;
+      const catBtns = Object.values(GEAR_CATEGORIES).map(cat => {
+        const active = currentGearCatFilter === cat.id;
+        return `
+          <button onclick="setGearCatFilter('${cat.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition"
+            style="${active ? `background-color:${cat.color};color:#fff;` : `background-color:${cat.bgLight};color:${cat.color};`}">
+            ${cat.name}
+          </button>`;
+      }).join('');
+      container.innerHTML = allBtn + catBtns;
+    }
+
+    function setGearCatFilter(catId) {
+      currentGearCatFilter = catId;
+      renderGearCategoryPills();
+      renderInventory();
+    }
+
+    function renderInventory() {
+      const search = document.getElementById('gearSearchInput').value.trim().toLowerCase();
+      document.getElementById('inventoryCountBadge').textContent = appState.inventory.length;
+
+      const filtered = appState.inventory.filter(item => {
+        if (currentGearCatFilter !== 'all' && item.category !== currentGearCatFilter) return false;
+        if (search) {
+          const hay = `${item.name} ${item.note || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('inventoryList');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center rounded-xl bg-cream/60 border border-dashed border-pine/15 text-xs text-mist">目前沒有符合條件的裝備</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const cat = GEAR_CATEGORIES[item.category] || GEAR_CATEGORIES.essential;
+        return `
+          <div draggable="true"
+               ondragstart="handleDragStart(event, '${item.id}')"
+               ondragend="handleDragEnd(event)"
+               class="group relative flex items-center justify-between gap-2 p-3 rounded-xl bg-cream/60 hover:bg-white border border-pine/10 hover:border-pine/35 hover:shadow-xs transition cursor-grab active:cursor-grabbing">
+            <div class="w-1 self-stretch rounded-full shrink-0" style="background-color:${cat.color}"></div>
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <svg class="w-4 h-4 text-mist/50 group-hover:text-pine/60 shrink-0 hidden sm:block" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm6-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
+              </svg>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-pine truncate">${escapeHtml(item.name)}</p>
+                <div class="flex items-center gap-1.5 text-[11px] text-mist mt-0.5">
+                  <span class="font-medium" style="color:${cat.color}">${cat.name}</span>
+                  ${item.note ? `<span>·</span><span class="truncate">${escapeHtml(item.note)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-bold text-pine bg-white px-2 py-1 rounded-lg border border-pine/10">${item.weight.toLocaleString()} g</span>
+              <button onclick="addItemToPack('${item.id}')" class="px-2.5 py-1 rounded-lg bg-pine hover:bg-pine-dark text-white text-xs font-semibold transition">+ 打包</button>
+              <button onclick="editGearItem('${item.id}')" title="編輯" class="p-1.5 rounded-lg text-mist hover:text-pine hover:bg-stonebg transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+              </button>
+              <button onclick="deleteGearItem('${item.id}')" title="刪除" class="p-1.5 rounded-lg text-mist hover:text-red-600 hover:bg-red-50 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAddGearForm() {
+      const form = document.getElementById('gearForm');
+      if (form.classList.contains('hidden')) {
+        document.getElementById('gearEditId').value = '';
+        document.getElementById('gearFormTitle').textContent = '新增裝備項目';
+        form.reset();
+        form.classList.remove('hidden');
+        document.getElementById('gearNameInput').focus();
+      } else {
+        closeGearForm();
+      }
+    }
+
+    function closeGearForm() {
+      document.getElementById('gearForm').classList.add('hidden');
+      document.getElementById('gearEditId').value = '';
+    }
+
+    function handleGearFormSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('gearEditId').value;
+      const name = document.getElementById('gearNameInput').value.trim();
+      const category = document.getElementById('gearCatInput').value;
+      const weight = parseInt(document.getElementById('gearWeightInput').value, 10) || 0;
+      const note = document.getElementById('gearNoteInput').value.trim();
+      if (!name) return;
+
+      if (editId) {
+        const idx = appState.inventory.findIndex(i => i.id === editId);
+        if (idx !== -1) {
+          appState.inventory[idx] = { id: editId, name, category, weight, note };
+          showToast(`已更新裝備「${name}」`);
+        }
+      } else {
+        appState.inventory.unshift({ id: 'g_' + Date.now(), name, category, weight, note });
+        showToast(`已新增裝備「${name}」`);
+      }
+      saveState();
+      closeGearForm();
+      renderInventory();
+      renderPackZone();
+    }
+
+    function editGearItem(gearId) {
+      const item = appState.inventory.find(i => i.id === gearId);
+      if (!item) return;
+      document.getElementById('gearEditId').value = item.id;
+      document.getElementById('gearFormTitle').textContent = '編輯裝備項目';
+      document.getElementById('gearNameInput').value = item.name;
+      document.getElementById('gearCatInput').value = item.category;
+      document.getElementById('gearWeightInput').value = item.weight;
+      document.getElementById('gearNoteInput').value = item.note || '';
+      document.getElementById('gearForm').classList.remove('hidden');
+      document.getElementById('gearNameInput').focus();
+    }
+
+    function deleteGearItem(gearId) {
+      const item = appState.inventory.find(i => i.id === gearId);
+      if (!item) return;
+      confirmAction('刪除裝備', `確定要刪除「${item.name}」嗎？此裝備也會一併從打包清單移除。`, () => {
+        appState.inventory = appState.inventory.filter(i => i.id !== gearId);
+        appState.trips.forEach(t => { t.items = t.items.filter(pi => pi.gearId !== gearId); });
+        saveState();
+        renderInventory();
+        renderPackZone();
+        showToast(`已刪除「${item.name}」`);
+      });
+    }
+
+    function resetSampleGear() {
+      const existingIds = new Set(appState.inventory.map(i => i.id));
+      SAMPLE_GEAR.forEach(sg => {
+        if (!existingIds.has(sg.id)) appState.inventory.push({ ...sg });
+      });
+      saveState();
+      renderInventory();
+      showToast('已載入預設輕量化範例裝備');
+    }
+
+    function clearAllInventory() {
+      appState.inventory = [];
+      appState.trips.forEach(t => { t.items = []; });
+      saveState();
+      renderInventory();
+      renderPackZone();
+      showToast('已清空裝備庫');
+    }
+
+    // HTML5 Drag & Drop
+    function handleDragStart(e, gearId) {
+      e.dataTransfer.setData('text/plain', gearId);
+      e.dataTransfer.effectAllowed = 'copy';
+      e.currentTarget.classList.add('dragging-card');
+    }
+    function handleDragEnd(e) {
+      e.currentTarget.classList.remove('dragging-card');
+      document.getElementById('packDropZone').classList.remove('drop-zone-active');
+    }
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      document.getElementById('packDropZone').classList.add('drop-zone-active');
+    }
+    function handleDragLeave(e) {
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        document.getElementById('packDropZone').classList.remove('drop-zone-active');
+      }
+    }
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('packDropZone').classList.remove('drop-zone-active');
+      const gearId = e.dataTransfer.getData('text/plain');
+      if (gearId) addItemToPack(gearId);
+    }
+
+    function getActiveTrip() {
+      let trip = appState.trips.find(t => t.id === appState.activeTripId);
+      if (!trip && appState.trips.length > 0) {
+        trip = appState.trips[0];
+        appState.activeTripId = trip.id;
+      }
+      return trip;
+    }
+
+    function addItemToPack(gearId) {
+      const trip = getActiveTrip();
+      const gear = appState.inventory.find(g => g.id === gearId);
+      if (!trip || !gear) return;
+      const existing = trip.items.find(i => i.gearId === gearId);
+      if (existing) existing.qty += 1;
+      else trip.items.push({ gearId, qty: 1 });
+      saveState();
+      renderPackZone();
+      showToast(`已加入「${gear.name}」至打包清單`);
+    }
+
+    function updatePackItemQty(gearId, delta) {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      const idx = trip.items.findIndex(i => i.gearId === gearId);
+      if (idx === -1) return;
+      trip.items[idx].qty += delta;
+      if (trip.items[idx].qty <= 0) trip.items.splice(idx, 1);
+      saveState();
+      renderPackZone();
+    }
+
+    function removePackItem(gearId) {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      trip.items = trip.items.filter(i => i.gearId !== gearId);
+      saveState();
+      renderPackZone();
+    }
+
+    function clearCurrentPack() {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      trip.items = [];
+      saveState();
+      renderPackZone();
+      showToast('已清空目前打包清單');
+    }
+
+    function renderTripSelector() {
+      const select = document.getElementById('tripSelect');
+      select.innerHTML = appState.trips.map(t =>
+        `<option value="${t.id}" ${t.id === appState.activeTripId ? 'selected' : ''}>${escapeHtml(t.name)}</option>`
+      ).join('');
+      const delBtn = document.getElementById('deleteTripBtn');
+      delBtn.disabled = appState.trips.length <= 1;
+      delBtn.classList.toggle('opacity-40', appState.trips.length <= 1);
+    }
+
+    function switchTrip(tripId) {
+      appState.activeTripId = tripId;
+      saveState();
+      renderPackZone();
+    }
+
+    function openNewTripModal() {
+      document.getElementById('newTripNameInput').value = '';
+      const modal = document.getElementById('newTripModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('newTripNameInput').focus();
+    }
+
+    function closeNewTripModal() {
+      const modal = document.getElementById('newTripModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function createNewTrip() {
+      const name = document.getElementById('newTripNameInput').value.trim();
+      if (!name) return;
+      const newTrip = { id: 'trip_' + Date.now(), name, items: [] };
+      appState.trips.push(newTrip);
+      appState.activeTripId = newTrip.id;
+      saveState();
+      closeNewTripModal();
+      renderPackZone();
+      showToast(`已建立方案「${name}」`);
+    }
+
+    function confirmDeleteCurrentTrip() {
+      if (appState.trips.length <= 1) return;
+      const trip = getActiveTrip();
+      confirmAction('刪除行程方案', `確定要刪除「${trip.name}」打包方案嗎？`, () => {
+        appState.trips = appState.trips.filter(t => t.id !== trip.id);
+        appState.activeTripId = appState.trips[0].id;
+        saveState();
+        renderPackZone();
+        showToast(`已刪除方案「${trip.name}」`);
+      });
+    }
+
+    function renderPackZone() {
+      renderTripSelector();
+      const trip = getActiveTrip();
+      const gearMap = new Map(appState.inventory.map(g => [g.id, g]));
+
+      const grouped = { sleep: [], cook: [], essential: [], electronics: [], food: [] };
+      const catWeights = { sleep: 0, cook: 0, essential: 0, electronics: 0, food: 0 };
+      let totalWeight = 0;
+      let totalQty = 0;
+
+      if (trip) {
+        trip.items.forEach(pi => {
+          const gear = gearMap.get(pi.gearId);
+          if (!gear) return;
+          const catId = grouped[gear.category] ? gear.category : 'essential';
+          const subtotal = gear.weight * pi.qty;
+          grouped[catId].push({ ...gear, qty: pi.qty, subtotal });
+          catWeights[catId] += subtotal;
+          totalWeight += subtotal;
+          totalQty += pi.qty;
+        });
+      }
+
+      const foodWeight = catWeights.food;
+      const baseWeight = totalWeight - foodWeight;
+
+      document.getElementById('totalWeightKg').textContent = (totalWeight / 1000).toFixed(2);
+      document.getElementById('totalWeightG').textContent = `${totalWeight.toLocaleString()} g`;
+      document.getElementById('baseWeightKg').textContent = (baseWeight / 1000).toFixed(2);
+      document.getElementById('baseWeightG').textContent = `${baseWeight.toLocaleString()} g（不含食物）`;
+      document.getElementById('foodWeightKg').textContent = (foodWeight / 1000).toFixed(2);
+      document.getElementById('foodWeightG').textContent = `${foodWeight.toLocaleString()} g（消耗品）`;
+      document.getElementById('packedItemCount').textContent = `共 ${totalQty} 件裝備`;
+
+      const barChart = document.getElementById('weightBarChart');
+      barChart.innerHTML = totalWeight === 0 ? '' : Object.values(GEAR_CATEGORIES).map(cat => {
+        const w = catWeights[cat.id];
+        if (w <= 0) return '';
+        const pct = (w / totalWeight) * 100;
+        return `<div style="width:${pct}%;background-color:${cat.color};" title="${cat.name}: ${w.toLocaleString()}g (${pct.toFixed(1)}%)" class="h-full transition-all duration-300"></div>`;
+      }).join('');
+
+      document.getElementById('weightBarLegend').innerHTML = Object.values(GEAR_CATEGORIES).map(cat => {
+        const w = catWeights[cat.id];
+        const pct = totalWeight > 0 ? ((w / totalWeight) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${cat.color}"></span>
+            <span class="text-pine/80 font-medium">${cat.name}</span>
+            <span class="text-mist">${w.toLocaleString()}g (${pct}%)</span>
+          </div>`;
+      }).join('');
+
+      const emptyEl = document.getElementById('packEmptyState');
+      const groupsEl = document.getElementById('packedGroupsContainer');
+      if (totalQty === 0) {
+        emptyEl.classList.remove('hidden');
+        groupsEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      groupsEl.classList.remove('hidden');
+
+      groupsEl.innerHTML = Object.values(GEAR_CATEGORIES).map(cat => {
+        const items = grouped[cat.id];
+        if (items.length === 0) return '';
+        const cw = catWeights[cat.id];
+        return `
+          <div class="rounded-xl border border-pine/10 overflow-hidden bg-cream/40">
+            <div class="px-3.5 py-2.5 flex items-center justify-between" style="background-color:${cat.bgLight};color:${cat.color};">
+              <div class="flex items-center gap-2 font-bold text-xs">
+                ${cat.icon}
+                <span>${cat.name}</span>
+                <span class="opacity-70 font-normal">(${items.length} 項)</span>
+              </div>
+              <div class="text-xs font-bold">${cw.toLocaleString()} g <span class="font-normal opacity-75">/ ${(cw / 1000).toFixed(2)} kg</span></div>
+            </div>
+            <div class="divide-y divide-pine/10 bg-white">
+              ${items.map(item => `
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm">
+                  <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-pine truncate text-xs sm:text-sm">${escapeHtml(item.name)}</p>
+                    <p class="text-[11px] text-mist">${item.weight.toLocaleString()} g / 件</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex items-center rounded-lg border border-pine/15 bg-cream overflow-hidden">
+                      <button onclick="updatePackItemQty('${item.id}', -1)" class="px-2 py-0.5 text-xs font-bold text-pine hover:bg-stonebg">-</button>
+                      <span class="px-2 py-0.5 text-xs font-bold text-pine min-w-[24px] text-center bg-white">${item.qty}</span>
+                      <button onclick="updatePackItemQty('${item.id}', 1)" class="px-2 py-0.5 text-xs font-bold text-pine hover:bg-stonebg">+</button>
+                    </div>
+                    <span class="text-xs font-bold text-pine w-16 text-right">${item.subtotal.toLocaleString()} g</span>
+                    <button onclick="removePackItem('${item.id}')" title="移除" class="p-1 rounded-lg text-mist hover:text-red-600 hover:bg-red-50 transition">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyPackListText() {
+      const trip = getActiveTrip();
+      if (!trip || trip.items.length === 0) {
+        showToast('打包清單目前是空的', 'error');
+        return;
+      }
+      const gearMap = new Map(appState.inventory.map(g => [g.id, g]));
+      const grouped = { sleep: [], cook: [], essential: [], electronics: [], food: [] };
+      let totalW = 0, foodW = 0;
+
+      trip.items.forEach(pi => {
+        const g = gearMap.get(pi.gearId);
+        if (!g) return;
+        const sub = g.weight * pi.qty;
+        grouped[g.category].push(`  - ${g.name} x${pi.qty} (${sub}g)`);
+        totalW += sub;
+        if (g.category === 'food') foodW += sub;
+      });
+
+      const lines = [
+        `⛰️ 山行誌打包清單｜${trip.name}`,
+        `總重量：${(totalW / 1000).toFixed(2)} kg (${totalW} g)`,
+        `基礎重量：${((totalW - foodW) / 1000).toFixed(2)} kg｜食物：${(foodW / 1000).toFixed(2)} kg`,
+        `------------------------------`
+      ];
+
+      Object.values(GEAR_CATEGORIES).forEach(cat => {
+        if (grouped[cat.id].length > 0) {
+          lines.push(`【${cat.name}】`);
+          lines.push(...grouped[cat.id]);
+        }
+      });
+
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製打包清單文字到剪貼簿！');
+      } catch (err) {
+        showToast('複製失敗，請手動選取', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 8. 共用工具：分頁切換、Toast (含 Undo)、JSON 匯出/匯入
+    // =========================================================================
+    function switchTab(tab) {
+      const secPeaks = document.getElementById('sectionPeaks');
+      const secGear = document.getElementById('sectionGear');
+      const btnPeaks = document.getElementById('tabBtnPeaks');
+      const btnGear = document.getElementById('tabBtnGear');
+
+      if (tab === 'peaks') {
+        secPeaks.classList.remove('hidden');
+        secGear.classList.add('hidden');
+        btnPeaks.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cream text-pine shadow-sm';
+        btnGear.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100/80 hover:text-white';
+      } else {
+        secPeaks.classList.add('hidden');
+        secGear.classList.remove('hidden');
+        btnGear.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cream text-pine shadow-sm';
+        btnPeaks.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100/80 hover:text-white';
+      }
+    }
+
+    function showToast(message, type = 'success', undoCallback = null) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-red-700' : 'bg-pine';
+      toast.className = `${bgClass} text-cream text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-white/15 flex items-center gap-3 transition-all duration-300 translate-y-2 opacity-0`;
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = message;
+      toast.appendChild(textSpan);
+
+      if (typeof undoCallback === 'function') {
+        const undoBtn = document.createElement('button');
+        undoBtn.textContent = '復原';
+        undoBtn.className = 'px-2 py-0.5 rounded-md bg-terracotta hover:bg-terracotta-dark text-white font-bold text-[11px] transition shrink-0';
+        undoBtn.onclick = () => {
+          undoCallback();
+          toast.remove();
+        };
+        toast.appendChild(undoBtn);
+      }
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, undoCallback ? 4800 : 2500);
+    }
+
+    function confirmAction(title, message, callback) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMsg').textContent = message;
+      pendingConfirmCallback = callback;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirmModalBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+      closeConfirmModal();
+    });
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `山行誌_百岳與裝備備份_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出 JSON 備份檔案');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('格式錯誤');
+          appState.peakRecords = parsed.peakRecords || {};
+          appState.inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
+          appState.trips = Array.isArray(parsed.trips) && parsed.trips.length > 0 ? parsed.trips : getDefaultTrips();
+          appState.activeTripId = parsed.activeTripId || appState.trips[0].id;
+          saveState();
+          refreshAllPeaksUI();
+          renderGearCategoryPills();
+          renderInventory();
+          renderPackZone();
+          showToast('已成功匯入還原備份資料！');
+        } catch (err) {
+          showToast('匯入失敗：請確認選擇正確的 JSON 備份檔', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 9. 初始化應用程式
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initTaiwanMapBase();
+      refreshAllPeaksUI();
+      renderGearCategoryPills();
+      renderInventory();
+      renderPackZone();
+    });
+  </script>
+</body>
+</html>
