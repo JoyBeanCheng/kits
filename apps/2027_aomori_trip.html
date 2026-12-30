@@ -589,6 +589,11 @@
       gap: 6px;
       margin-top: 8px;
     }
+    .it-bullet-links .btn {
+      white-space: normal;
+      text-align: center;
+      line-height: 1.3;
+    }
 
     /* =====================================================
        待辦 / 行李 / 記帳
@@ -1190,6 +1195,7 @@
           <label class="label" for="spCity">分類</label>
           <select id="spCity" class="field">
             <option value="青森">青森</option>
+            <option value="奧入瀨">奧入瀨</option>
             <option value="仙台">仙台</option>
             <option value="東京">東京</option>
             <option value="即時影像與機位">即時影像與機位</option>
@@ -1212,6 +1218,7 @@
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const STORAGE_KEY = "jp2027_slow_trip_v2";
+    const CURRENT_ITINERARY_VERSION = 3;
 
     /* -----------------------------------------------------
        1. 完整內嵌 JSON 預設資料
@@ -1219,7 +1226,8 @@
     const DEFAULT_DATA = {
       meta: {
         roomId: "jp2027-winter-2p",
-        exchangeRate: 0.215
+        exchangeRate: 0.215,
+        itineraryVersion: CURRENT_ITINERARY_VERSION
       },
       birthdayWishes: [
         {
@@ -1243,7 +1251,7 @@
           aircraft: "空中巴士 A321",
           meal: "餐點",
           pnr: "待補充",
-          note: "所有出發／抵達時間均為當地時間；抵達後搭 14:50 或 15:20 JR Bus，16:00 前抵青森站"
+          note: "所有出發／抵達時間均為當地時間；抵達後搭 14:50 或 15:20 JR Bus，16:00 到達青森站"
         },
         {
           direction: "回程",
@@ -1259,7 +1267,7 @@
           aircraft: "波音 787-10",
           meal: "餐點",
           pnr: "待補充",
-          note: "所有出發／抵達時間均為當地時間；07:00 飯店機場接送出發前往羽田機場 T3"
+          note: "所有出發／抵達時間均為當地時間；07:00 飯店機場接送（約 10,000 日幣）前往羽田機場 T3"
         }
       ],
       hotels: [
@@ -1271,7 +1279,7 @@
           checkInDate: "2027-02-20",
           ref: "待補充",
           address: "青森市新町",
-          note: "2/20 16:30 前 Check-in。"
+          note: "2/20 16:30 Check-in。"
         },
         {
           id: "h2",
@@ -1291,7 +1299,7 @@
           checkInDate: "2027-02-24",
           ref: "待補充",
           address: "仙台市青葉區",
-          note: "2/24 下午 Check-in，鄰近仙台車站與逛街區。"
+          note: "2/24 16:00 Check-in，鄰近仙台車站與逛街區。"
         },
         {
           id: "h4",
@@ -1301,14 +1309,14 @@
           checkInDate: "2027-02-25",
           ref: "待補充",
           address: "東京都中央區銀座東",
-          note: "2/25 下午 Check-in；2/28 07:00 飯店機場接送。"
+          note: "booking.com $9698，有廚房！2/25 下午 Check-in；2/28 07:00 飯店機場接送（約 10,000 日幣）。"
         }
       ],
       preTodos: [
         { id: "pt1", text: "確認去程 BR122 / 回程 BR189 航班時間與選位", done: false },
         { id: "pt2", text: "🎂 準備 2/23 柔柔生日慶祝與小驚喜", done: false },
         { id: "pt3", text: "預約星野奧入瀨接駁車（2/22 青森站 15:00、2/24 八戶站 11:00）", done: false },
-        { id: "pt4", text: "確認餐廳訂位（炭焼うな富士 / Wolfgang's / Fish Bank / 旬熟成）", done: false },
+        { id: "pt4", text: "確認餐廳訂位（鉄板焼き 富や / 炭焼うな富士 / Wolfgang's / Fish Bank / 旬熟成）", done: false },
         { id: "pt5", text: "塩麵包屋 pain・maison 銀座店當日線上先抽號碼牌", done: false },
         { id: "pt6", text: "填寫 Visit Japan Web ＆ 開通日本 eSIM 網路", done: false }
       ],
@@ -1322,25 +1330,30 @@
           hotel: "青森大和 Roynet 飯店",
           items: [
             { id: "d20-0", time: "10:00 – 14:30", mode: "班機", title: "去程班機 BR122｜桃園 T2 → 青森機場", detail: "長榮航空｜經濟艙｜空中巴士 A321｜餐點（均為當地時間）。", stay: "約 3.5 時", done: false, links: [] },
-            { id: "d20-1", time: "14:50 / 15:20", mode: "巴士", title: "青森機場 → 青森站（JR Bus）", detail: "16:00 前到達青森站。", stay: "約 40 分", done: false, links: [] },
-            { id: "d20-2", time: "16:30 前", mode: "步行", title: "青森大和 Roynet 飯店 Check-in", detail: "辦理入住放行李。", stay: "約 20 分", done: false, links: [] },
-            { id: "d20-3", time: "傍晚", mode: "景點", title: "睡魔之家", detail: "欣賞青森睡魔祭巨型燈籠。", stay: "約 60 分", done: false, links: [] },
-            { id: "d20-4", time: "晚餐", mode: "美食", title: "Daijun", detail: "青森市區晚餐。", stay: "約 90 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/2Ahtv5MvKRaCiaaS9?g_st=ic" }] },
-            { id: "d20-5", time: "即時影像", mode: "景點", title: "青森市區即時影像", detail: "隨時查看市區即時天氣與雪況。", stay: "", done: false, links: [{ label: "開啟即時影像", url: "https://tw.live/japan/aomori/" }] }
+            { id: "d20-1", time: "14:50 / 15:20", mode: "巴士", title: "青森空港 → 青森站（JR Bus）", detail: "16:00 到達青森站。", stay: "約 40 分", done: false, links: [] },
+            { id: "d20-2", time: "16:30", mode: "住宿", title: "青森大和 Roynet 飯店 check-in", detail: "辦理入住放行李。", stay: "", done: false, links: [] },
+            { id: "d20-3", time: "傍晚", mode: "購物", title: "Shoes Stock 青森LOVINA ＆ A-Factory", detail: "青森站周邊逛街與採買蘋果伴手禮。", stay: "", done: false, links: [] },
+            { id: "d20-4", time: "18:30", mode: "美食", title: "晚餐：Daijun", detail: "青森市區晚餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/2Ahtv5MvKRaCiaaS9?g_st=ic" }] },
+            { id: "d20-5", time: "20:00", mode: "美食", title: "續攤：Amakuchi Honoka アマクチホノカ AMAKUCHI HONOCA", detail: "青森夜間續攤。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/guJMJLTgvmWFbLSR9?g_st=ic" }] },
+            { id: "d20-6", time: "即時影像", mode: "景點", title: "青森市區即時影像", detail: "隨時查看市區即時天氣與雪況。", stay: "", done: false, links: [{ label: "開啟即時影像", url: "https://tw.live/japan/aomori/" }] }
           ]
         },
         {
           date: "2027-02-21",
           label: "2/21",
           weekday: "日",
-          city: "青森・弘前",
+          city: "青森・八甲田山",
           color: "bg-blue",
           hotel: "青森大和 Roynet 飯店",
           items: [
-            { id: "d21-1", time: "08:10", mode: "巴士", title: "青森車站搭巴士往八甲田山", detail: "出發前請先查看上方置頂監視器與纜車官網。青森往八甲田山／弘前車程皆約 1 小時；天氣不好備案：廣田神社 & A-Factory。", stay: "約 180 分", done: false, links: [] },
-            { id: "d21-2", time: "下午", mode: "購物", title: "弘前（蘋果派、小山仙貝、Montbell）", detail: "品嚐弘前蘋果派、買小山仙貝與逛 Montbell。", stay: "約 180 分", done: false, links: [] },
-            { id: "d21-3", time: "晚餐", mode: "美食", title: "晚餐（未決定／預留）", detail: "現場彈性決定。", stay: "約 90 分", done: false, links: [] },
-            { id: "d21-4", time: "宵夜", mode: "美食", title: "Amakuchi Honoka アマクチホノカ AMAKUCHI HONOCA", detail: "青森宵夜甜點。", stay: "約 60 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/TDQYh5om8Kj9ygnPA?g_st=ic" }] }
+            { id: "d21-1", time: "08:10", mode: "巴士", title: "青森車站 出發", detail: "青森往八甲田山／弘前車程皆約 1 小時；出發前請先確認上方置頂監視器與纜車官網。", stay: "", done: false, links: [] },
+            { id: "d21-2", time: "09:10", mode: "景點", title: "八甲田纜車站", detail: "抵達八甲田纜車站，搭乘纜車欣賞雪景樹冰。", stay: "", done: false, links: [{ label: "八甲田纜車官網", url: "https://hakkoda-ropeway.jp/" }] },
+            { id: "d21-3", time: "11:08", mode: "巴士", title: "回到八甲田纜車站", detail: "搭巴士返回青森市區。", stay: "", done: false, links: [] },
+            { id: "d21-4", time: "12:03", mode: "美食", title: "青森車站｜午餐：青森車站大樓", detail: "抵達青森車站後於車站大樓享用午餐。", stay: "", done: false, links: [] },
+            { id: "d21-5", time: "14:00", mode: "景點", title: "睡魔之家", detail: "欣賞青森睡魔祭巨型燈籠。", stay: "", done: false, links: [] },
+            { id: "d21-6", time: "15:30", mode: "景點", title: "青森縣觀光物產館ASPAM 青森県観光物産館アスパム", detail: "參觀物產館與展望景觀。", stay: "", done: false, links: [] },
+            { id: "d21-7", time: "備案", mode: "備案", title: "八甲田纜車停運的備案", detail: "早上：弘前 ／ 下午：睡魔之家。", stay: "", done: false, links: [] },
+            { id: "d21-8", time: "晚餐", mode: "美食", title: "Teppan yaki Tomiya 鉄板焼き 富や", detail: "青森鐵板燒晚餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/HS2RqoXfLHEGSZtM9?g_st=ic" }] }
           ]
         },
         {
@@ -1351,22 +1364,24 @@
           color: "bg-green",
           hotel: "星野 奧入瀨溪流飯店",
           items: [
-            { id: "d22-1", time: "早餐", mode: "美食", title: "青森魚市場", detail: "享用新鮮海鮮丼早餐。", stay: "約 60 分", done: false, links: [] },
-            { id: "d22-2", time: "下午", mode: "購物", title: "搭車前 A-Factory", detail: "採買青森蘋果伴手禮與點心。", stay: "約 60 分", done: false, links: [] },
-            { id: "d22-3", time: "15:00", mode: "飯店接駁車", title: "青森站飯店接駁車 → 星野 奧入瀨溪流飯店", detail: "搭乘星野飯店預約接駁車。", stay: "約 90 分", done: false, links: [] }
+            { id: "d22-1", time: "早餐", mode: "美食", title: "青森魚市場", detail: "享用新鮮海鮮丼早餐。", stay: "", done: false, links: [] },
+            { id: "d22-2", time: "早上", mode: "景點", title: "廣田神社", detail: "前往青森市區廣田神社參拜。", stay: "", done: false, links: [] },
+            { id: "d22-3", time: "下午", mode: "購物", title: "A-Factory", detail: "搭接駁車前採買青森蘋果伴手禮與點心。", stay: "", done: false, links: [] },
+            { id: "d22-4", time: "15:00", mode: "飯店接駁車", title: "青森站接駁 → 星野 奧入瀨溪流飯店", detail: "搭乘星野飯店預約接駁車。", stay: "", done: false, links: [] }
           ]
         },
         {
           date: "2027-02-23",
           label: "2/23",
           weekday: "二",
-          city: "奧入瀨",
+          city: "奧入瀨溪・八甲田山",
           isBirthday: true,
           color: "bg-pink",
           hotel: "星野 奧入瀨溪流飯店",
           items: [
-            { id: "d23-1", time: "白天", mode: "景點", title: "奧入瀨・八甲田山雪地行程", detail: "享受雪國森林與冬日美景。", stay: "約 240 分", done: false, links: [] },
-            { id: "d23-2", time: "慶生時光", mode: "慶生", title: "🎂 柔柔慶生晚餐／生日驚喜預留", detail: "可自由編輯慶生餐廳、蛋糕與驚喜安排！", stay: "約 120 分", done: false, links: [] }
+            { id: "d23-1", time: "白天", mode: "景點", title: "八甲田山雪地健行", detail: "享受雪國森林與冬日健行體驗。", stay: "", done: false, links: [] },
+            { id: "d23-2", time: "下午", mode: "購物", title: "奧入瀨溪流館 奥入瀬渓流館（蘋果派&奧入瀨伴手禮）", detail: "品嚐蘋果派並選購奧入瀨特色伴手禮。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/T4TFEZWJa7Ps647A7?g_st=ic" }] },
+            { id: "d23-3", time: "慶生時光", mode: "慶生", title: "🎂 柔柔慶生晚餐／生日驚喜預留", detail: "今天是柔柔生日！一起在星野奧入瀨慶祝吧。", stay: "", done: false, links: [] }
           ]
         },
         {
@@ -1377,12 +1392,21 @@
           color: "bg-yellow",
           hotel: "仙台京阪飯店",
           items: [
-            { id: "d24-1", time: "上午", mode: "景點", title: "奧入瀨溪流冰瀑", detail: "欣賞壯麗的冬季冰瀑景觀。", stay: "約 60 分", done: false, links: [] },
-            { id: "d24-2", time: "11:00", mode: "飯店接駁車", title: "飯店接駁車到八戶", detail: "退房搭車前往八戶站。", stay: "約 60 分", done: false, links: [] },
-            { id: "d24-3", time: "12:37", mode: "新幹線", title: "新幹線前往仙台", detail: "約 30 分鐘一班。", stay: "約 75 分", done: false, links: [] },
-            { id: "d24-4", time: "下午", mode: "步行", title: "仙台京阪飯店 Check-in", detail: "放行李後開始仙台市區散步。", stay: "約 20 分", done: false, links: [] },
-            { id: "d24-5", time: "下午", mode: "購物", title: "Montbell 仙台 ＆ 甜點巡禮", detail: "Anko(豆沙)屋站前店 ankoya 駅前店 銅鑼燒、Maison Cœlacanthe メゾン シーラカンス、Attic (アティック)。", stay: "約 120 分", done: false, links: [{ label: "Montbell 仙台", url: "https://maps.app.goo.gl/4jVbhKjzQ6U6cdXXA?g_st=ic" }] },
-            { id: "d24-6", time: "晚餐", mode: "美食", title: "牛たん料理 閣 三越前店 ／ 牡蠣小屋もういっこ", detail: "仙台必吃牛舌與牡蠣。", stay: "約 90 分", done: false, links: [{ label: "牛たん料理 閣", url: "https://maps.app.goo.gl/PmWiPkxQkLQUt8eS7?g_st=ic" }] }
+            { id: "d24-1", time: "09:00", mode: "景點", title: "奧入瀨溪流冰瀑", detail: "欣賞壯麗的冬季冰瀑景觀。", stay: "", done: false, links: [] },
+            { id: "d24-2", time: "13:00 前", mode: "行李寄送", title: "寄行李到東京住宿", detail: "29 吋行李箱約 3,000 日幣（寄往 Section L Ginza East）。", stay: "", done: false, links: [] },
+            { id: "d24-3", time: "11:00", mode: "飯店接駁車", title: "接駁車到八戶", detail: "退房搭車前往八戶站。", stay: "", done: false, links: [] },
+            { id: "d24-4", time: "12:37", mode: "新幹線", title: "新幹線前往仙台", detail: "約 30 分鐘一班，13:56 抵達仙台。", stay: "約 1 時 19 分", done: false, links: [] },
+            { id: "d24-5", time: "13:56", mode: "購物", title: "抵達仙台｜甜點巡禮＆戶外採買", detail: "Anko(豆沙)屋站前店 ankoya 駅前店 銅鑼燒、Maison Cœlacanthe メゾン シーラカンス、Montbell 仙台店 モンベル 仙台店。", stay: "", done: false, links: [
+              { label: "ankoya 駅前店", url: "https://maps.app.goo.gl/MBREcagiogTN1SRM8?g_st=ic" },
+              { label: "Maison Cœlacanthe", url: "https://maps.app.goo.gl/EZ28jBxA2fBNu5Eu9?g_st=ic" },
+              { label: "Montbell 仙台店", url: "https://maps.app.goo.gl/JFRWjhCfM43Z84bA8?g_st=ic" }
+            ]},
+            { id: "d24-6", time: "16:00", mode: "住宿", title: "仙台京阪飯店 check-in", detail: "辦理入住放行李。", stay: "", done: false, links: [] },
+            { id: "d24-7", time: "17:00", mode: "購物", title: "Attic", detail: "仙台市區逛街。", stay: "", done: false, links: [] },
+            { id: "d24-8", time: "18:30", mode: "美食", title: "晚餐：牛舌料理 閣 名掛丁店 ／ 牡蠣小屋もういっこ", detail: "牛たん料理 閣 名掛丁店、牡蠣小屋もういっこ。", stay: "", done: false, links: [
+              { label: "牛たん料理 閣 名掛丁店", url: "https://maps.app.goo.gl/PmWiPkxQkLQUt8eS7?g_st=ic" },
+              { label: "牡蠣小屋もういっこ", url: "https://maps.app.goo.gl/awLAV6NRh7TNJXTQA?g_st=ic" }
+            ]}
           ]
         },
         {
@@ -1393,14 +1417,14 @@
           color: "bg-pink",
           hotel: "Section L Ginza East",
           items: [
-            { id: "d25-1", time: "早餐", mode: "美食", title: "仙台朝市", detail: "浜伸 渡邊商店（はましん食堂）、鴨まる（屋台手打蕎麦）、齊藤熟食店 齋藤惣菜店「ころっけや」可樂餅。", stay: "約 60 分", done: false, links: [] },
-            { id: "d25-2", time: "10:30", mode: "美食", title: "Ramen Rakura Hitoshina 週末麺処らくら ひとしな", detail: "人氣拉麵。", stay: "約 50 分", done: false, links: [] },
-            { id: "d25-3", time: "午餐", mode: "美食", title: "車站買便當 & MonaMona Sendaiekiten 仙台駅店", detail: "外帶上新幹線享用。", stay: "約 30 分", done: false, links: [{ label: "MonaMona 仙台駅店", url: "https://maps.app.goo.gl/L7ypyMquu7koogx76?g_st=ic" }] },
-            { id: "d25-4", time: "12:31 / 13:31", mode: "新幹線", title: "新幹線：仙台 → 東京", detail: "前往東京銀座。", stay: "約 95 分", done: false, links: [] },
-            { id: "d25-5", time: "下午", mode: "購物", title: "有樂町 ＆ 塩麵包屋 pain・maison 銀座店", detail: "PLST、Public Tokyo、Imadeya 清酒；pain・maison 可線上先抽號碼牌。", stay: "約 90 分", done: false, links: [] },
-            { id: "d25-6", time: "下午", mode: "步行", title: "Section L Ginza East Check-in ＆ 銀座逛街", detail: "銀座藥妝、伴手禮（PLST / 茅乃舍 / 無印良品 / Ginza Six）。", stay: "約 120 分", done: false, links: [] },
-            { id: "d25-7", time: "晚餐", mode: "美食", title: "炭焼富士鰻魚 有樂町店 炭焼うな富士 有楽町店", detail: "銀座／有樂町鰻魚飯。", stay: "約 90 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/ekuZVYED9qFEnmFi7?g_st=ic" }] },
-            { id: "d25-8", time: "宵夜", mode: "美食", title: "Mixology Salon", detail: "銀座特色調酒。", stay: "約 60 分", done: false, links: [] }
+            { id: "d25-1", time: "早餐", mode: "美食", title: "仙台朝市", detail: "浜伸 渡邊商店（仙台朝市 はましん食堂）、鴨まる（屋台手打蕎麦）、齊藤熟食店(可樂餅) 齋藤惣菜店「ころっけや」、Ramen Rakura Hitoshina 週末麺処らくら ひとしな。", stay: "", done: false, links: [] },
+            { id: "d25-2", time: "午餐", mode: "美食", title: "車站買便當！新幹線前往東京", detail: "MonaMona Sendaiekiten MonaMona 仙台駅店。", stay: "", done: false, links: [{ label: "MonaMona 仙台駅店", url: "https://maps.app.goo.gl/L7ypyMquu7koogx76?g_st=ic" }] },
+            { id: "d25-3", time: "12:31 / 13:31", mode: "新幹線", title: "新幹線：仙台 → 東京", detail: "新幹線 1.5hr，每 30 分鐘一班。", stay: "約 1.5 時", done: false, links: [] },
+            { id: "d25-4", time: "14:04", mode: "購物", title: "東京車站｜Ginza Six Imadeya ＆ 塩麵包屋 pain･maison 銀座店", detail: "pain･maison 銀座店可以線上先抽號碼牌。", stay: "", done: false, links: [{ label: "pain･maison 線上抽號碼牌", url: "https://airregi.jp/wait/" }] },
+            { id: "d25-5", time: "下午", mode: "住宿", title: "Section L Ginza East 飯店 check-in", detail: "booking.com $9698，房內有廚房！", stay: "", done: false, links: [] },
+            { id: "d25-6", time: "15:30", mode: "購物", title: "有樂町", detail: "可逛：PLST / Public Tokyo / 茅乃舍 / 無印良品。", stay: "", done: false, links: [] },
+            { id: "d25-7", time: "18:30", mode: "美食", title: "晚餐：炭燒富士鰻魚 有樂町店 炭焼 うな富士 有楽町店", detail: "有樂町鰻魚飯晚餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/ekuZVYED9qFEnmFi7?g_st=ic" }] },
+            { id: "d25-8", time: "20:00", mode: "美食", title: "Mixology Salon", detail: "銀座特色調酒。", stay: "", done: false, links: [] }
           ]
         },
         {
@@ -1411,12 +1435,12 @@
           color: "bg-pink",
           hotel: "Section L Ginza East",
           items: [
-            { id: "d26-1", time: "09:30", mode: "購物", title: "石井體育（池袋東口西武百貨）", detail: "開門逛戶外裝備。", stay: "約 30 分", done: false, links: [] },
-            { id: "d26-2", time: "10:00", mode: "購物", title: "池袋太陽城", detail: "池袋採買逛街。", stay: "約 60 分", done: false, links: [] },
-            { id: "d26-3", time: "11:00", mode: "購物", title: "池袋 Eva 拿戒指、東武池袋 Montbell、女裝", detail: "女裝：池袋太陽城 / Lumine East（Moussy / Snidel）。", stay: "約 90 分", done: false, links: [] },
-            { id: "d26-4", time: "午餐", mode: "美食", title: "Ramen Hōsenka Shinjuku 金目鯛らぁ麺 鳳仙花", detail: "新宿人氣金目鯛拉麵。", stay: "約 60 分", done: false, links: [] },
-            { id: "d26-5", time: "下午", mode: "購物", title: "南青山・新宿逛街", detail: "Mizuiro ind 女裝、Cornier、Ancellm（一定要去 ANC Store）、Yoke、Batoner、ete 總店。", stay: "約 180 分", done: false, links: [] },
-            { id: "d26-6", time: "晚餐", mode: "美食", title: "Wolfgang's 青山", detail: "青山牛排館晚餐。", stay: "約 100 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/d3NPMdNjxWsR3Jam7" }] }
+            { id: "d26-1", time: "09:30", mode: "購物", title: "開門 石井體育 池袋東口西武百貨", detail: "戶外運動裝備。", stay: "", done: false, links: [] },
+            { id: "d26-2", time: "10:00", mode: "購物", title: "池袋太陽城", detail: "池袋採買逛街。", stay: "", done: false, links: [] },
+            { id: "d26-3", time: "11:00", mode: "購物", title: "池袋 Eva 拿戒指", detail: "池袋附近可逛：Moussy / Snidel / SATOブリアン / 東武池袋 montbell。", stay: "", done: false, links: [] },
+            { id: "d26-4", time: "12:00", mode: "美食", title: "午餐（池袋 or 南青山簡單吃）", detail: "視逛街進度彈性安排。", stay: "", done: false, links: [] },
+            { id: "d26-5", time: "13:00", mode: "購物", title: "南青山逛街", detail: "Cornier / Mizuiro ind（女裝）/ Ancellm（ANC Store）/ Yoke / Batoner / ete 總店（首飾）。", stay: "", done: false, links: [] },
+            { id: "d26-6", time: "19:00", mode: "美食", title: "晚餐：Wolfgang’s 青山", detail: "青山牛排館晚餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/DHRd9Lh2rhvM9UzVA?g_st=ic" }] }
           ]
         },
         {
@@ -1427,15 +1451,15 @@
           color: "bg-pink",
           hotel: "Section L Ginza East",
           items: [
-            { id: "d27-1", time: "早上", mode: "購物", title: "東京車站伴手禮", detail: "採買回台伴手禮。", stay: "約 90 分", done: false, links: [] },
-            { id: "d27-2", time: "午餐", mode: "美食", title: "Fish Bank TOKYO", detail: "高空海景午餐。", stay: "約 90 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/P1gbppbKQbVgsGXb7?g_st=ic" }] },
-            { id: "d27-3", time: "下午", mode: "景點", title: "芝公園（東京鐵塔拍攝）", detail: "參考以下 2 個 Threads 機位拍攝東京鐵塔。", stay: "約 60 分", done: false, links: [
+            { id: "d27-1", time: "10:00", mode: "購物", title: "東京車站伴手禮", detail: "採買回台伴手禮。", stay: "", done: false, links: [] },
+            { id: "d27-2", time: "11:30", mode: "美食", title: "午餐：Fish Bank TOKYO", detail: "高空海景午餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/P1gbppbKQbVgsGXb7?g_st=ic" }] },
+            { id: "d27-3", time: "14:00", mode: "景點", title: "東京鐵塔周邊打卡", detail: "7-Eleven 港區芝3丁目店 → 赤羽橋地鐵站 → 東京鐵塔（芝公園臨鐵塔人行道）→ Times Parking 東京タワー地下駐車場 → 心光院 → 六本木街區。", stay: "", done: false, links: [
               { label: "東京鐵塔機位 1", url: "https://www.threads.com/share/BAXm07S97V/" },
               { label: "東京鐵塔機位 2", url: "https://www.threads.com/share/BBZvZgb1-x/" }
             ]},
-            { id: "d27-4", time: "下午", mode: "景點", title: "東京國立新美術館", detail: "欣賞建築與展覽。", stay: "約 90 分", done: false, links: [] },
-            { id: "d27-5", time: "傍晚", mode: "景點", title: "六本木之丘 Tokyo City View", detail: "欣賞東京夕陽與夜景。", stay: "約 60 分", done: false, links: [] },
-            { id: "d27-6", time: "晚餐", mode: "美食", title: "Shunjukusei wagyu and oden 旬熟成", detail: "熟成和牛與關東煮晚餐。", stay: "約 100 分", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/uWeAkfZFRgSkqYwK8?g_st=ic" }] }
+            { id: "d27-4", time: "16:00", mode: "景點", title: "東京國立新美術館", detail: "欣賞建築與展覽。", stay: "", done: false, links: [] },
+            { id: "d27-5", time: "17:00", mode: "景點", title: "六本木之丘 Tokyo City View", detail: "欣賞東京夕陽與夜景。", stay: "", done: false, links: [] },
+            { id: "d27-6", time: "19:00", mode: "美食", title: "晚餐：Shunjukusei wagyu and oden 旬熟成", detail: "熟成和牛與關東煮晚餐。", stay: "", done: false, links: [{ label: "Google Maps", url: "https://maps.app.goo.gl/uWeAkfZFRgSkqYwK8?g_st=ic" }] }
           ]
         },
         {
@@ -1446,8 +1470,8 @@
           color: "bg-pink",
           hotel: "溫暖的家",
           items: [
-            { id: "d28-1", time: "07:00", mode: "機場接送", title: "飯店機場接送出發", detail: "從 Section L Ginza East 前往羽田機場 T3。", stay: "約 45 分", done: false, links: [] },
-            { id: "d28-2", time: "10:25 – 13:25", mode: "班機", title: "回程班機 BR189｜羽田 T3 → 台北松山 T1", detail: "長榮航空｜經濟艙｜波音 787-10｜餐點（均為當地時間）；平安返抵台北，結束完美冬旅！", stay: "約 4 時", done: false, links: [] }
+            { id: "d28-1", time: "07:00", mode: "機場接送", title: "飯店機場接送", detail: "約 10,000 日幣；從 Section L Ginza East 前往羽田機場 T3。", stay: "", done: false, links: [] },
+            { id: "d28-2", time: "10:25 – 13:25", mode: "班機", title: "羽田機場｜回程班機 BR189（羽田 T3 → 台北松山 T1）", detail: "長榮航空｜經濟艙｜波音 787-10｜餐點（均為當地時間）；平安返抵台北，結束完美冬旅！", stay: "約 4 時", done: false, links: [] }
           ]
         }
       ],
@@ -1465,19 +1489,25 @@
         { id: "pk10", name: "摺疊購物袋 ＆ 行李秤", category: "其他", owner: "我", done: false }
       ],
       spots: [
-        { id: "sp1", title: "Daijun", city: "青森", date: "2/20", url: "https://maps.app.goo.gl/2Ahtv5MvKRaCiaaS9?g_st=ic", visited: false, note: "青森晚餐" },
-        { id: "sp2", title: "Amakuchi Honoka アマクチホノカ", city: "青森", date: "2/21", url: "https://maps.app.goo.gl/TDQYh5om8Kj9ygnPA?g_st=ic", visited: false, note: "青森宵夜" },
-        { id: "sp3", title: "Montbell 仙台", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/4jVbhKjzQ6U6cdXXA?g_st=ic", visited: false, note: "戶外採買" },
-        { id: "sp4", title: "牛たん料理 閣 三越前店", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/PmWiPkxQkLQUt8eS7?g_st=ic", visited: false, note: "仙台牛舌" },
+        { id: "sp1", title: "Daijun", city: "青森", date: "2/20", url: "https://maps.app.goo.gl/2Ahtv5MvKRaCiaaS9?g_st=ic", visited: false, note: "2/20 18:30 晚餐" },
+        { id: "sp2", title: "Amakuchi Honoka アマクチホノカ", city: "青森", date: "2/20", url: "https://maps.app.goo.gl/guJMJLTgvmWFbLSR9?g_st=ic", visited: false, note: "2/20 20:00 續攤" },
+        { id: "sp16", title: "Teppan yaki Tomiya 鉄板焼き 富や", city: "青森", date: "2/21", url: "https://maps.app.goo.gl/HS2RqoXfLHEGSZtM9?g_st=ic", visited: false, note: "2/21 晚餐" },
+        { id: "sp17", title: "奧入瀨溪流館 奥入瀬渓流館", city: "奧入瀨", date: "2/23", url: "https://maps.app.goo.gl/T4TFEZWJa7Ps647A7?g_st=ic", visited: false, note: "蘋果派＆奧入瀨伴手禮" },
+        { id: "sp18", title: "Anko(豆沙)屋站前店 ankoya 駅前店", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/MBREcagiogTN1SRM8?g_st=ic", visited: false, note: "銅鑼燒" },
+        { id: "sp19", title: "Maison Cœlacanthe メゾン シーラカンス", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/EZ28jBxA2fBNu5Eu9?g_st=ic", visited: false, note: "仙台甜點" },
+        { id: "sp3", title: "Montbell 仙台店 モンベル 仙台店", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/JFRWjhCfM43Z84bA8?g_st=ic", visited: false, note: "戶外採買" },
+        { id: "sp4", title: "牛舌料理 閣 名掛丁店", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/PmWiPkxQkLQUt8eS7?g_st=ic", visited: false, note: "仙台牛舌晚餐" },
+        { id: "sp20", title: "牡蠣小屋もういっこ", city: "仙台", date: "2/24", url: "https://maps.app.goo.gl/awLAV6NRh7TNJXTQA?g_st=ic", visited: false, note: "仙台晚餐" },
         { id: "sp5", title: "MonaMona Sendaiekiten 仙台駅店", city: "仙台", date: "2/25", url: "https://maps.app.goo.gl/L7ypyMquu7koogx76?g_st=ic", visited: false, note: "新幹線點心" },
-        { id: "sp6", title: "炭焼うな富士 有楽町店", city: "東京", date: "2/25", url: "https://maps.app.goo.gl/ekuZVYED9qFEnmFi7?g_st=ic", visited: false, note: "銀座鰻魚飯" },
-        { id: "sp7", title: "Wolfgang's 青山", city: "東京", date: "2/26", url: "https://maps.app.goo.gl/d3NPMdNjxWsR3Jam7", visited: false, note: "青山牛排" },
-        { id: "sp8", title: "Fish Bank TOKYO", city: "東京", date: "2/27", url: "https://maps.app.goo.gl/P1gbppbKQbVgsGXb7?g_st=ic", visited: false, note: "高空午餐" },
-        { id: "sp9", title: "Shunjukusei wagyu and oden 旬熟成", city: "東京", date: "2/27", url: "https://maps.app.goo.gl/uWeAkfZFRgSkqYwK8?g_st=ic", visited: false, note: "熟成和牛與關東煮" },
+        { id: "sp21", title: "塩麵包屋 pain･maison 銀座店（抽號碼牌）", city: "東京", date: "2/25", url: "https://airregi.jp/wait/", visited: false, note: "可線上先抽號碼牌" },
+        { id: "sp6", title: "炭焼 うな富士 有楽町店", city: "東京", date: "2/25", url: "https://maps.app.goo.gl/ekuZVYED9qFEnmFi7?g_st=ic", visited: false, note: "2/25 18:30 晚餐" },
+        { id: "sp7", title: "Wolfgang’s 青山", city: "東京", date: "2/26", url: "https://maps.app.goo.gl/DHRd9Lh2rhvM9UzVA?g_st=ic", visited: false, note: "2/26 19:00 晚餐" },
+        { id: "sp8", title: "Fish Bank TOKYO", city: "東京", date: "2/27", url: "https://maps.app.goo.gl/P1gbppbKQbVgsGXb7?g_st=ic", visited: false, note: "2/27 11:30 午餐" },
+        { id: "sp9", title: "Shunjukusei wagyu and oden 旬熟成", city: "東京", date: "2/27", url: "https://maps.app.goo.gl/uWeAkfZFRgSkqYwK8?g_st=ic", visited: false, note: "2/27 19:00 晚餐" },
         { id: "sp10", title: "青森市區即時影像", city: "即時影像與機位", date: "2/20", url: "https://tw.live/japan/aomori/", visited: false, note: "青森市區雪況" },
+        { id: "sp15", title: "八甲田纜車官網（運行狀況）", city: "即時影像與機位", date: "2/21", url: "https://hakkoda-ropeway.jp/", visited: false, note: "官方運行情報與天候查詢" },
         { id: "sp11", title: "八甲田山即時影像 VC=20302", city: "即時影像與機位", date: "2/21", url: "https://www.data.jma.go.jp/vois/data/obs/volcam/volcam.php?VC=20302", visited: false, note: "氣象廳即時影像" },
         { id: "sp12", title: "八甲田山即時影像 VC=20301", city: "即時影像與機位", date: "2/21", url: "https://www.data.jma.go.jp/vois/data/obs/volcam/volcam.php?VC=20301", visited: false, note: "氣象廳即時影像" },
-        { id: "sp15", title: "八甲田纜車官網（運行狀況）", city: "即時影像與機位", date: "2/21", url: "https://hakkoda-ropeway.jp/", visited: false, note: "官方運行情報與天候查詢" },
         { id: "sp13", title: "東京鐵塔參考機位 1（Threads）", city: "即時影像與機位", date: "2/27", url: "https://www.threads.com/share/BAXm07S97V/", visited: false, note: "芝公園拍攝參考" },
         { id: "sp14", title: "東京鐵塔參考機位 2（Threads）", city: "即時影像與機位", date: "2/27", url: "https://www.threads.com/share/BBZvZgb1-x/", visited: false, note: "芝公園拍攝參考" }
       ]
@@ -1485,56 +1515,80 @@
 
     const clone = (o) => JSON.parse(JSON.stringify(o));
 
-    // 安全補齊已確認的 BR122 / BR189 航班欄位（不覆蓋使用者自填的訂位代號或其他分頁資料）
-    function migrateConfirmedFlights(data) {
-      if (!data || !Array.isArray(data.flights)) return data;
-      const b122 = data.flights.find(f => f.flightNo === "BR122");
-      if (b122) {
-        if (!b122.depTime || b122.depTime === "待補充") b122.depTime = "10:00";
-        if (!b122.arrTime || b122.arrTime === "待補充") b122.arrTime = "14:30";
-        if (b122.fromName === "台北桃園") b122.fromName = "臺灣桃園國際機場 T2";
-        if (b122.toName === "青森空港") b122.toName = "青森機場";
-        if (!b122.cabin) b122.cabin = "經濟艙";
-        if (!b122.aircraft) b122.aircraft = "空中巴士 A321";
-        if (!b122.meal) b122.meal = "餐點";
-        if (b122.note === "抵達後搭 14:50 或 15:20 JR Bus，16:00 前抵青森站") {
-          b122.note = "所有出發／抵達時間均為當地時間；抵達後搭 14:50 或 15:20 JR Bus，16:00 前抵青森站";
+    // 安全補齊已確認的 BR122 / BR189 航班欄位與最新版詳細行程（不覆蓋使用者記帳、行李、待辦、生日祝福與訂位代號）
+    function migrateTripData(data) {
+      if (!data) return { data: clone(DEFAULT_DATA), migrated: true };
+      if (!data.meta) data.meta = clone(DEFAULT_DATA.meta);
+      let migrated = false;
+
+      if (Array.isArray(data.flights)) {
+        const b122 = data.flights.find(f => f.flightNo === "BR122");
+        if (b122) {
+          if (!b122.depTime || b122.depTime === "待補充") { b122.depTime = "10:00"; migrated = true; }
+          if (!b122.arrTime || b122.arrTime === "待補充") { b122.arrTime = "14:30"; migrated = true; }
+          if (b122.fromName === "台北桃園") { b122.fromName = "臺灣桃園國際機場 T2"; migrated = true; }
+          if (b122.toName === "青森空港") { b122.toName = "青森機場"; migrated = true; }
+          if (!b122.cabin) { b122.cabin = "經濟艙"; migrated = true; }
+          if (!b122.aircraft) { b122.aircraft = "空中巴士 A321"; migrated = true; }
+          if (!b122.meal) { b122.meal = "餐點"; migrated = true; }
+        }
+        const b189 = data.flights.find(f => f.flightNo === "BR189");
+        if (b189) {
+          if (!b189.depTime || b189.depTime === "待補充") { b189.depTime = "10:25"; migrated = true; }
+          if (!b189.arrTime || b189.arrTime === "待補充") { b189.arrTime = "13:25"; migrated = true; }
+          if (b189.fromName === "東京羽田") { b189.fromName = "羽田機場 T3"; migrated = true; }
+          if (b189.toCode === "TPE") { b189.toCode = "TSA"; migrated = true; }
+          if (b189.toName === "台北") { b189.toName = "台北松山機場 T1"; migrated = true; }
+          if (!b189.cabin) { b189.cabin = "經濟艙"; migrated = true; }
+          if (!b189.aircraft) { b189.aircraft = "波音 787-10"; migrated = true; }
+          if (!b189.meal) { b189.meal = "餐點"; migrated = true; }
         }
       }
-      const b189 = data.flights.find(f => f.flightNo === "BR189");
-      if (b189) {
-        if (!b189.depTime || b189.depTime === "待補充") b189.depTime = "10:25";
-        if (!b189.arrTime || b189.arrTime === "待補充") b189.arrTime = "13:25";
-        if (b189.fromName === "東京羽田") b189.fromName = "羽田機場 T3";
-        if (b189.toCode === "TPE") b189.toCode = "TSA";
-        if (b189.toName === "台北") b189.toName = "台北松山機場 T1";
-        if (!b189.cabin) b189.cabin = "經濟艙";
-        if (!b189.aircraft) b189.aircraft = "波音 787-10";
-        if (!b189.meal) b189.meal = "餐點";
-        if (b189.note === "07:00 飯店機場接送出發前往羽田機場") {
-          b189.note = "所有出發／抵達時間均為當地時間；07:00 飯店機場接送出發前往羽田機場 T3";
+
+      if ((data.meta.itineraryVersion || 0) < CURRENT_ITINERARY_VERSION) {
+        data.days = clone(DEFAULT_DATA.days);
+
+        // 更新預設航班接駁備註（保留使用者自填的訂位代號）
+        if (Array.isArray(data.flights)) {
+          DEFAULT_DATA.flights.forEach(df => {
+            const f = data.flights.find(x => x.flightNo === df.flightNo);
+            if (f) f.note = df.note;
+          });
         }
-      }
-      if (Array.isArray(data.days)) {
-        const defaultD20 = DEFAULT_DATA.days.find(d => d.date === "2027-02-20");
-        const defaultD28 = DEFAULT_DATA.days.find(d => d.date === "2027-02-28");
-        const d20 = data.days.find(d => d.date === "2027-02-20");
-        if (d20 && defaultD20 && Array.isArray(d20.items) && !d20.items.some(it => it.id === "d20-0")) {
-          d20.items.unshift(clone(defaultD20.items[0]));
+
+        // 同步更新住宿備註（保留使用者自填的確認碼 ref 與地址）
+        if (Array.isArray(data.hotels)) {
+          DEFAULT_DATA.hotels.forEach(dh => {
+            const h = data.hotels.find(x => x.id === dh.id);
+            if (h) h.note = dh.note;
+          });
         }
-        const d28 = data.days.find(d => d.date === "2027-02-28");
-        if (d28 && defaultD28 && Array.isArray(d28.items)) {
-          const i1 = d28.items.find(it => it.id === "d28-1");
-          if (i1 && i1.detail === "從 Section L Ginza East 前往羽田機場。") {
-            i1.detail = "從 Section L Ginza East 前往羽田機場 T3。";
+
+        // 合併最新打卡連結，保留已打卡狀態與使用者自行新增的地點
+        const oldSpots = Array.isArray(data.spots) ? data.spots : [];
+        const oldByUrl = new Map(oldSpots.map(s => [s.url, s]));
+        const mergedSpots = DEFAULT_DATA.spots.map(ds => {
+          const prev = oldByUrl.get(ds.url) || oldSpots.find(s => s.id === ds.id);
+          return prev ? Object.assign(clone(ds), { visited: !!prev.visited }) : clone(ds);
+        });
+        const knownUrls = new Set(mergedSpots.map(s => s.url));
+        const replacedOldUrls = new Set([
+          "https://maps.app.goo.gl/TDQYh5om8Kj9ygnPA?g_st=ic",
+          "https://maps.app.goo.gl/4jVbhKjzQ6U6cdXXA?g_st=ic",
+          "https://maps.app.goo.gl/d3NPMdNjxWsR3Jam7"
+        ]);
+        oldSpots.forEach(s => {
+          if (s.url && !knownUrls.has(s.url) && !replacedOldUrls.has(s.url)) {
+            mergedSpots.push(s);
           }
-          const i2 = d28.items.find(it => it.id === "d28-2");
-          if (i2 && i2.title === "羽田機場（BR189 返台）") {
-            Object.assign(i2, clone(defaultD28.items[1]));
-          }
-        }
+        });
+        data.spots = mergedSpots;
+
+        data.meta.itineraryVersion = CURRENT_ITINERARY_VERSION;
+        migrated = true;
       }
-      return data;
+
+      return { data, migrated };
     }
 
     function loadLocalData() {
@@ -1542,9 +1596,14 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return clone(DEFAULT_DATA);
         const parsed = JSON.parse(raw);
-        return migrateConfirmedFlights(Object.assign(clone(DEFAULT_DATA), parsed, {
+        const merged = Object.assign(clone(DEFAULT_DATA), parsed, {
           meta: Object.assign(clone(DEFAULT_DATA.meta), parsed.meta || {})
-        }));
+        });
+        const { data, migrated } = migrateTripData(merged);
+        if (migrated) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+        }
+        return data;
       } catch (e) {
         return clone(DEFAULT_DATA);
       }
@@ -1657,9 +1716,10 @@
             try {
               const parsed = JSON.parse(payload);
               isRemoteUpdating = true;
-              tripData = migrateConfirmedFlights(Object.assign(clone(DEFAULT_DATA), parsed, {
+              const merged = Object.assign(clone(DEFAULT_DATA), parsed, {
                 meta: Object.assign(clone(DEFAULT_DATA.meta), parsed.meta || {})
-              }));
+              });
+              tripData = migrateTripData(merged).data;
               saveData(true);
               renderAll();
               isRemoteUpdating = false;
@@ -1847,7 +1907,7 @@
           </div>
 
           <div class="card-soft" style="padding:10px 12px;font-size:14px;font-weight:700;">
-            💡 青森往八甲田山／弘前車程皆約 1 小時；若天候不佳或纜車停駛，改走備案：廣田神社 &amp; A-Factory。
+            💡 青森往八甲田山／弘前車程皆約 1 小時；若八甲田纜車停運，備案：早上弘前、下午睡魔之家。
           </div>
         </div>
       `;
@@ -1940,13 +2000,16 @@
         "巴士": "bg-blue",
         "新幹線": "bg-green",
         "飯店接駁車": "bg-yellow",
+        "行李寄送": "bg-yellow",
+        "住宿": "bg-yellow",
         "地鐵": "bg-blue",
         "步行": "bg-muted",
         "機場接送": "bg-pink",
         "美食": "bg-pink",
         "購物": "bg-yellow",
         "景點": "bg-green",
-        "慶生": "bg-pink"
+        "慶生": "bg-pink",
+        "備案": "bg-muted"
       };
 
       content.innerHTML = `
@@ -1997,16 +2060,18 @@
         bus: `<svg width="28" height="28" viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="17" rx="4" fill="#A8D3E6" stroke="#3E3A39" stroke-width="2.5"/><rect x="7" y="9" width="18" height="7" rx="2" fill="#FFFCF6" stroke="#3E3A39" stroke-width="2"/><circle cx="10" cy="24" r="3" fill="#3E3A39"/><circle cx="22" cy="24" r="3" fill="#3E3A39"/></svg>`,
         train: `<svg width="28" height="28" viewBox="0 0 32 32"><path d="M4 22 L10 9 C13 6 19 6 28 6 L28 22 Z" fill="#B9DAA5" stroke="#3E3A39" stroke-width="2.5"/><rect x="14" y="10" width="10" height="5" rx="2" fill="#FFFCF6" stroke="#3E3A39" stroke-width="2"/><circle cx="10" cy="24" r="2.5" fill="#3E3A39"/><circle cx="23" cy="24" r="2.5" fill="#3E3A39"/></svg>`,
         car: `<svg width="28" height="28" viewBox="0 0 32 32"><path d="M5 18 L9 10 L23 10 L27 18 L27 23 L5 23 Z" fill="#F6D27A" stroke="#3E3A39" stroke-width="2.5"/><circle cx="10" cy="24" r="3" fill="#3E3A39"/><circle cx="22" cy="24" r="3" fill="#3E3A39"/></svg>`,
-        plane: `<svg width="28" height="28" viewBox="0 0 32 32"><path d="M4 18 L26 11 L28 14 L18 18 L14 25 L11 24 L13 19 L6 20 Z" fill="#F2A497" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+        plane: `<svg width="28" height="28" viewBox="0 0 32 32"><path d="M4 18 L26 11 L28 14 L18 18 L14 25 L11 24 L13 19 L6 20 Z" fill="#F2A497" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
+        box: `<svg width="28" height="28" viewBox="0 0 32 32"><rect x="6" y="8" width="20" height="17" rx="3" fill="#F6D27A" stroke="#3E3A39" stroke-width="2.5"/><line x1="6" y1="14" x2="26" y2="14" stroke="#3E3A39" stroke-width="2.2"/><line x1="16" y1="8" x2="16" y2="14" stroke="#3E3A39" stroke-width="2.2"/></svg>`
       };
       const items = [
         { date: "2/20", icon: svgs.plane, title: "去程班機 BR122｜桃園 T2 → 青森機場", note: "長榮航空 10:00 起飛 → 14:30 抵達（經濟艙／空中巴士 A321／餐點，皆為當地時間）" },
-        { date: "2/20", icon: svgs.bus, title: "青森機場 → 青森站（JR Bus）", note: "14:50 / 15:20 發車，16:00 前到達青森站" },
-        { date: "2/21", icon: svgs.bus, title: "青森站 → 八甲田山巴士", note: "08:10 發車，車程約 1 小時（往弘前亦約 1 小時）；出發前請查閱八甲田纜車官網與即時影像" },
-        { date: "2/22", icon: svgs.car, title: "青森站 → 星野奧入瀨飯店接駁車", note: "15:00 發車" },
-        { date: "2/24", icon: svgs.train, title: "星野奧入瀨 → 八戶接駁車 ＋ 八戶 → 仙台新幹線", note: "11:00 接駁車到八戶；12:37 新幹線往仙台（約 30 分鐘一班）" },
-        { date: "2/25", icon: svgs.train, title: "仙台 → 東京新幹線", note: "12:31 / 13:31 發車" },
-        { date: "2/28", icon: svgs.plane, title: "飯店 → 羽田機場 T3 接送 ＆ 回程 BR189", note: "07:00 飯店出發；10:25 羽田 T3 起飛 → 13:25 抵台北松山 T1（經濟艙／波音 787-10／餐點，皆為當地時間）" }
+        { date: "2/20", icon: svgs.bus, title: "青森空港 → 青森站（JR Bus）", note: "14:50 / 15:20 發車，16:00 到達青森站" },
+        { date: "2/21", icon: svgs.bus, title: "青森站 ⇄ 八甲田纜車站巴士", note: "去程 08:10 出發 → 09:10 抵纜車站；回程 11:08 發車 → 12:03 抵青森站（停運備案：早上弘前、下午睡魔之家）" },
+        { date: "2/22", icon: svgs.car, title: "青森站 → 星野奧入瀨溪流飯店接駁車", note: "15:00 發車" },
+        { date: "2/24", icon: svgs.box, title: "行李寄送至東京住宿（Section L Ginza East）", note: "13:00 前寄出；29 吋行李箱約 3,000 日幣" },
+        { date: "2/24", icon: svgs.train, title: "星野奧入瀨 → 八戶接駁車 ＋ 八戶 → 仙台新幹線", note: "11:00 接駁車到八戶；12:37 新幹線往仙台（30 分鐘一班，13:56 抵達）" },
+        { date: "2/25", icon: svgs.train, title: "仙台 → 東京新幹線", note: "12:31 / 13:31 發車（車程 1.5hr，每 30 分鐘一班，14:04 抵東京車站）" },
+        { date: "2/28", icon: svgs.plane, title: "飯店 → 羽田機場 T3 接送 ＆ 回程 BR189", note: "07:00 飯店出發（約 10,000 日幣）；10:25 羽田 T3 起飛 → 13:25 抵台北松山 T1（經濟艙／波音 787-10／餐點，皆為當地時間）" }
       ];
       document.getElementById("transportList").innerHTML = items.map(s => `
         <div class="card-soft" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;">
@@ -2158,7 +2223,7 @@
        9. 分頁 6：打卡地點
        ----------------------------------------------------- */
     function renderSpots() {
-      const cities = ["全部", "青森", "仙台", "東京", "即時影像與機位"];
+      const cities = ["全部", "青森", "奧入瀨", "仙台", "東京", "即時影像與機位"];
       document.getElementById("spotCityFilters").innerHTML = cities.map(c => `
         <button type="button" class="btn btn-sm ${activeSpotCity === c ? "btn-pink" : "btn-white"}" data-action="filter-spot" data-city="${c}">${c}</button>
       `).join("");
@@ -2535,9 +2600,10 @@
         reader.onload = () => {
           try {
             const parsed = JSON.parse(String(reader.result));
-            tripData = Object.assign(clone(DEFAULT_DATA), parsed, {
+            const merged = Object.assign(clone(DEFAULT_DATA), parsed, {
               meta: Object.assign(clone(DEFAULT_DATA.meta), parsed.meta || {})
             });
+            tripData = migrateTripData(merged).data;
             saveData(); renderAll();
             document.getElementById("syncModal").classList.remove("open");
             showToast("已成功還原 JSON 備份！");
